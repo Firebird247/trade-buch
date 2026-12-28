@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mein Trade-Buch</title>
+<meta name="claude:search" content="Handy-App als Trading-Tagebuch für Aktien: Käufe und Verkäufe mit Datum, Kaufpreis brutto, Verkaufspreis netto und Stückzahl eintragen, Gewinn oder Verlust sehen und auf ein Jahr hochgerechnet vergleichen. Ein frei wählbarer Benchmark-Zins, etwa für Anleihen, liegt als Strich über jedem Trade. Dunkelblaue App mit Liste, Auswertung und Excel-Import. Auch: Aktien-Tracker, Depot-Journal, Renditerechner.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="theme-color" content="#0a2540">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Trade-Buch">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>@font-face{font-family:"Hanken Grotesk";src:url(fonts/hanken-grotesk-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F}
+@font-face{font-family:"Hanken Grotesk";src:url(fonts/hanken-grotesk.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2212}</style>
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--card:#12335a;--card2:#1b4270;--ink:#fff;--mute:#b0c8df;--sep:rgba(176,200,223,.2);--sky:#8fd3ff;--pink:#ff5c8a;--pinkT:#ff94b2}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+[hidden]{display:none!important}
+#app{max-width:680px;margin:0 auto;padding:env(safe-area-inset-top) 16px calc(100px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 0 4px}
+header h1{font-size:22px;font-weight:600}
+#add{min-height:44px;padding:0 18px;border-radius:22px;background:var(--sky);color:#0a2540;font-weight:700}
+.up{color:var(--sky)}.dn{color:var(--pinkT)}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+
+.hero{padding:12px 0 22px}
+.hero .big{display:block;font-size:clamp(46px,15vw,92px);font-weight:300;line-height:1;letter-spacing:-.04em}
+.hero .cap{font-size:17px;color:var(--mute)}
+.race{display:grid;gap:10px;margin-top:20px}
+.race button,.race div.r{display:block;width:100%;text-align:left}
+.race .t{display:flex;justify-content:space-between;gap:12px;font-size:15px;margin-bottom:5px}
+.race .t b{font-weight:600}
+.race .b{display:block;height:14px;border-radius:0 4px 4px 0;background:var(--sky)}
+.race .b.neg{background:var(--pink)}.race .b.bm{background:#fff}
+.race u{text-underline-offset:4px;text-decoration-color:var(--mute)}
+.hero .sum{margin-top:16px;font-size:17px;max-width:36em}
+.hero .sum b{font-weight:700}
+
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--card);border-radius:12px;padding:3px}
+.seg button{min-height:44px;border-radius:9px;font-weight:500;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--card2);font-weight:700}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:8px 0 14px}
+.tools input,.tools select{min-height:44px;border:0;border-radius:12px;background:var(--card);padding:0 12px;width:100%;font-size:16px}
+input::placeholder,textarea::placeholder{color:#8eabc7}
+
+.trade{display:block;width:100%;text-align:left;background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+.trade:active{background:var(--card2)}
+.trade .top,.trade .bot{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.trade .n{font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trade .pa{font-size:24px;font-weight:600;white-space:nowrap;letter-spacing:-.02em}
+.trade .pa small{font-size:14px;font-weight:500;letter-spacing:0;color:var(--mute)}
+.trade .bot{flex-wrap:wrap;gap:0 12px;font-size:14px;color:var(--mute);margin-top:2px}
+.trade .bot b{color:var(--ink);font-weight:600;white-space:nowrap}
+.track{position:relative;height:18px;margin:10px 0 0}
+.track i{position:absolute;top:5px;height:8px;background:var(--sky);border-radius:0 4px 4px 0}
+.track i.neg{background:var(--pink);border-radius:4px 0 0 4px}
+.track::before{content:"";position:absolute;left:0;right:0;top:5px;height:8px;background:rgba(176,200,223,.12);border-radius:4px}
+.track s{position:absolute;top:0;width:2px;height:18px;background:#fff;box-shadow:0 0 0 2px var(--card)}
+.track i.over{top:2px;height:14px;border-radius:0;clip-path:polygon(0 3px,calc(100% - 10px) 3px,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,calc(100% - 10px) 11px,0 11px)}.track i.neg.over{clip-path:polygon(100% 3px,10px 3px,10px 0,0 50%,10px 100%,10px 11px,100% 11px)}
+.key{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;min-height:44px;margin:0 0 6px;font-size:14px;color:var(--mute);text-align:left}.key b{color:var(--sky);font-weight:600;flex:none}
+.rows.help>*{display:block}.rows.help>div>p{text-align:left}.help p{margin-top:8px}.help b{font-weight:700}
+
+.empty{padding:20px 0}
+.empty h2{font-size:34px;font-weight:300;line-height:1.08;letter-spacing:-.02em;margin-bottom:10px}
+.empty p{color:var(--mute);margin-bottom:18px;max-width:34em}
+.btn{display:block;width:100%;min-height:50px;border-radius:14px;background:var(--card2);font-weight:600;margin-top:10px;padding:0 16px}
+.btn.p{background:var(--sky);color:#0a2540;font-weight:700}
+.btn.d{color:var(--pinkT)}
+.btn:disabled{opacity:.5}
+.note{display:flex;justify-content:space-between;gap:12px;align-items:center;background:var(--card2);border-radius:12px;padding:6px 14px;margin:6px 0 10px;font-size:15px}
+.note button{min-height:44px;font-weight:700;color:var(--sky);flex:none}
+
+h2.sec{font-size:20px;font-weight:600;margin:28px 0 10px}
+.kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px}
+.kp b{display:block;font-size:clamp(26px,8vw,36px);font-weight:300;line-height:1.1;letter-spacing:-.03em}
+.kp span{font-size:14px;color:var(--mute)}
+#ch{display:block;width:100%;height:240px;touch-action:pan-y}
+#ch text{font-size:13px;fill:var(--mute)}
+#chT{font-size:15px;min-height:46px}
+.lg{display:flex;gap:16px;font-size:14px;color:var(--mute);margin-bottom:6px}
+.lg i{display:inline-block;width:16px;height:3px;vertical-align:middle;margin-right:6px;background:var(--sky)}.lg i.w{background:#fff}
+.rows{background:var(--card);border-radius:16px;padding:0 16px}
+.rows>*{display:flex;width:100%;justify-content:space-between;align-items:center;gap:14px;min-height:48px;padding:10px 0;text-align:left}
+.rows>*+*{border-top:1px solid var(--sep)}
+.rows>*>:last-child{text-align:right}
+.rows>*>:first-child{overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-weight:500;color:var(--mute);font-size:14px}
+th,td{text-align:right;padding:10px 0;border-bottom:1px solid var(--sep)}
+th:first-child,td:first-child{text-align:left}
+
+.tabs{position:fixed;inset:auto 0 0;background:#071c31;padding:4px 8px calc(4px + env(safe-area-inset-bottom));z-index:5}
+.tabs nav{max-width:680px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.tabs button{min-height:54px;font-size:13px;font-weight:600;color:var(--mute);display:grid;justify-items:center;align-content:center;gap:3px}
+.tabs svg{width:24px;height:24px}
+.tabs [aria-current=page]{color:var(--sky)}
+
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:680px;max-height:calc(100dvh - 16px - env(safe-area-inset-top));background:var(--bg);color:var(--ink);border-radius:20px 20px 0 0;overflow-y:auto;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(3,12,22,.7)}
+.dh{position:sticky;top:0;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px 8px;z-index:2}
+.dh h2{font-size:20px;font-weight:600;overflow-wrap:anywhere}
+.dh button{min-height:44px;color:var(--sky);font-weight:600;flex:none}
+.db{padding:4px 16px calc(24px + env(safe-area-inset-bottom))}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.f{display:block;margin-bottom:12px}
+.f span{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.f input,.f textarea,.f select{display:block;width:100%;min-height:48px;border:1px solid transparent;border-radius:12px;background:var(--card);padding:10px 12px;font-size:16px;-webkit-appearance:none;appearance:none}
+.f textarea{min-height:76px;resize:vertical}
+.f [aria-invalid=true]{border-color:var(--pink)}
+.f small{display:block;font-size:13px;color:var(--mute);margin-top:4px}
+.err{color:var(--pinkT);font-weight:600;min-height:24px}
+.live{background:var(--card2);border-radius:16px;padding:14px 16px;margin:4px 0 10px}
+.live b{font-weight:700}
+.live .x{font-size:34px;font-weight:300;line-height:1.1;letter-spacing:-.03em}
+.det{font-size:clamp(48px,16vw,76px);font-weight:300;line-height:1;letter-spacing:-.04em}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:648px;margin:0 auto;background:#fff;color:#0a2540;border-radius:14px;padding:4px 16px;display:flex;justify-content:space-between;align-items:center;min-height:48px;font-weight:600;z-index:9;gap:12px}
+#toast button{min-height:44px;font-weight:700;text-decoration:underline}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1>Mein Trade-Buch</h1><button id="add">Neuer Trade</button></header>
+<main id="main"></main>
+</div>
+<div class="tabs"><nav>
+<button data-tab="trades"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg>Trades</button>
+<button data-tab="auswertung"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/></svg>Auswertung</button>
+<button data-tab="optionen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="3"/><circle cx="8" cy="16" r="3"/></svg>Benchmark &amp; Daten</button>
+</nav></div>
+<dialog id="dlg" aria-labelledby="dlgT"><div class="dh"><h2 id="dlgT"></h2><button id="dlgX">Schließen</button></div><div class="db" id="dlgB"></div></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script id="calc">
+/* Rechenkern, ohne DOM */
+const DAY=864e5;
+const dn=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/DAY;
+/* deutsche und englische Zahlen; ein einzelner Punkt mit genau 3 Ziffern dahinter gilt als Tausenderpunkt */
+function num(v){
+  let s=String(v??'').replace(/[\s\u00a0€%']/g,'').replace(/−/g,'-').replace(/EUR$/i,'');
+  if(!s)return null;
+  if(s.includes(',')&&s.includes('.'))s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
+  else if(s.includes(','))s=s.replace(',','.');
+  else if(/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(s)?+s:null;
+}
+function isoDate(v){
+  const s=String(v??'').trim();let m=s.match(/^(\d{4})-(\d\d)-(\d\d)/),y,mo,d;
+  if(m)[,y,mo,d]=m;else if(m=s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})(?!\d)/)){[,d,mo,y]=m;if(y.length===2)y='20'+y}else return null;
+  const t=new Date(Date.UTC(+y,mo-1,+d));
+  return t.getUTCMonth()===mo-1&&t.getUTCDate()===+d?t.toISOString().slice(0,10):null;
+}
+const annual=(r,days,method)=>method==='compound'?Math.pow(Math.max(0,1+r),365/days)-1:r*365/days;
+const bmYield=(rate,days,method)=>method==='compound'?Math.pow(1+rate,days/365)-1:rate*days/365;
+const r2=n=>Math.round(n*100)/100;
+/* ältere Einträge (Kurs pro Stück + Gebühren) auf Gesamtbeträge umstellen */
+function upgrade(t){
+  if(t.buyTotal==null&&t.buyPrice!=null)t.buyTotal=r2(t.qty*t.buyPrice+(t.buyFee||0));
+  if(t.sellTotal==null&&t.sellPrice!=null)t.sellTotal=r2(t.qty*t.sellPrice-(t.sellFee||0));
+  t.sellTotal??=null;
+  for(const k of['buyPrice','buyFee','sellPrice','sellFee'])delete t[k];
+  return t;
+}
+/* buyTotal = Kaufpreis brutto inkl. Gebühren, sellTotal = Verkaufspreis netto. set={rate (Anteil), method} */
+function calc(t,set){
+  const cap=t.buyTotal,sold=!!t.sellDate;
+  const o={cap,sold,end:sold?t.sellDate:t.priceDate||null,has:false};
+  const out=sold?t.sellTotal:t.lastPrice==null?null:t.qty*t.lastPrice;
+  if(out==null||!o.end)return o;
+  o.has=true;o.days=Math.max(1,dn(o.end)-dn(t.buyDate));
+  o.out=out;
+  o.gain=o.out-cap+(t.div||0);o.r=o.gain/cap;
+  o.pa=annual(o.r,o.days,set.method);
+  o.bm=cap*bmYield(set.rate,o.days,set.method);
+  o.more=o.gain-o.bm;o.beats=o.pa>set.rate;
+  return o;
+}
+/* Benchmark-Ertrag einer offenen Position vom Kauf bis zu einem Tag */
+const bmUntil=(t,day,set)=>t.buyTotal*bmYield(set.rate,Math.max(0,dn(day)-dn(t.buyDate)),set.method);
+/* Gesamtrendite pro Jahr, gewichtet nach Kapital und Haltedauer */
+function total(cs,set){
+  const g=cs.reduce((s,c)=>s+c.gain,0),bm=cs.reduce((s,c)=>s+c.bm,0);
+  if(!cs.length)return{n:0,gain:0,bm:0,pa:null};
+  let pa;
+  if(set.method!=='compound')pa=g*365/cs.reduce((s,c)=>s+c.cap*c.days,0);
+  else{
+    const f=x=>cs.reduce((s,c)=>s+c.cap*bmYield(x,c.days,'compound'),0)-g;
+    let lo=-1,hi=1;while(f(hi)<0&&hi<1e9)hi*=4;
+    for(let i=0;i<100;i++){const m=(lo+hi)/2;f(m)<0?lo=m:hi=m}
+    pa=(lo+hi)/2;
+  }
+  return{n:cs.length,gain:g,bm,pa};
+}
+/* Tabelle aus Excel/CSV lesen */
+function splitRows(text){
+  const first=text.split(/\r?\n/).find(l=>l.trim())||'',sep=first.includes('\t')?'\t':first.includes(';')?';':',';
+  const rows=[];let row=[],c='',q=false;
+  for(let i=0;i<text.length;i++){const h=text[i];
+    if(q){if(h==='"'){if(text[i+1]==='"'){c+='"';i++}else q=false}else c+=h}
+    else if(h==='"'&&!c)q=true;
+    else if(h===sep){row.push(c);c=''}
+    else if(h==='\n'){row.push(c);rows.push(row);row=[];c=''}
+    else if(h!=='\r')c+=h;
+  }
+  row.push(c);rows.push(row);
+  return rows.map(r=>r.map(x=>x.trim())).filter(r=>r.some(Boolean));
+}
+function colOf(h){
+  h=h.toLowerCase().replace(/\s+/g,' ');
+  if(/gewinn|verlust|rendite|ertrag|bench|p\.? ?a\b|prozent|%|haltedauer/.test(h))return null;
+  if(/notiz|bemerk|kommentar/.test(h))return'note';
+  if(/dividend/.test(h))return'div';
+  const sell=/verkau|\bvkp?\b|sell/.test(h),buy=!sell&&/kauf|\bekp?\b|buy/.test(h);
+  if(/datum|\btag\b|zeit|date/.test(h))return sell?'sellDate':buy?'buyDate':null;
+  if(/kurs|(pro|je|per) (stück|stk|aktie)/.test(h))return sell?'sellUnit':buy?'buyUnit':/aktuell/.test(h)?'lastPrice':null;
+  if(/preis|betrag|summe|wert\b|brutto|netto|gesamt|price/.test(h))return sell?'sellTotal':buy?'buyTotal':null;
+  if(/gebühr|gebuehr|spesen|kosten|provision/.test(h))return sell?'sellFee':'buyFee';
+  if(/stück|stueck|stk|anzahl|menge/.test(h))return'qty';
+  if(/name|aktie|titel|wertpapier|unternehmen|firma/.test(h))return'name';
+  if(sell)return'sellDate';if(buy)return'buyDate';
+  return null;
+}
+/* Gesamtbetrag gilt; fehlt er, wird er aus Kurs × Stück ± Gebühren gerechnet */
+function readTable(text,today){
+  const rows=splitRows(text),hi=rows.findIndex(r=>{const c=r.map(colOf);return c.includes('buyDate')&&(c.includes('buyTotal')||c.includes('buyUnit'))});
+  if(hi<0)return{error:'Ich finde keine Spalten für Kaufdatum und Kaufpreis. Bitte kopiere die Überschriftenzeile mit.'};
+  const map=[],seen={};rows[hi].forEach((h,i)=>{const c=colOf(h);if(c&&!seen[c]){seen[c]=1;map[i]=c}});
+  const ok=[],bad=[];
+  rows.slice(hi+1).forEach((r,k)=>{
+    const o={};map.forEach((c,i)=>{if(c)o[c]=r[i]||''});
+    const t={name:o.name||'',qty:o.qty?num(o.qty):1,buyDate:isoDate(o.buyDate),buyTotal:num(o.buyTotal),sellDate:o.sellDate?isoDate(o.sellDate):'',sellTotal:null,div:num(o.div)||0,note:o.note||''};
+    if(t.buyTotal==null&&num(o.buyUnit)!=null&&!o.buyTotal)t.buyTotal=r2(t.qty*num(o.buyUnit)+Math.abs(num(o.buyFee)||0));
+    const st=num(o.sellTotal);
+    if(o.sellDate||st)t.sellTotal=st??(num(o.sellUnit)!=null&&!o.sellTotal?r2(t.qty*num(o.sellUnit)-Math.abs(num(o.sellFee)||0)):null);
+    if(o.lastPrice&&!t.sellDate){const p=num(o.lastPrice);if(p!=null){t.lastPrice=p;t.priceDate=today}}
+    /* leere Formelzeilen und Summenzeilen überspringen */
+    if(!t.name&&!o.buyDate)return;
+    const e=o.sellDate&&!t.sellDate?'Verkaufsdatum nicht lesbar':check(t,today);
+    e?bad.push(`Zeile ${hi+k+2}: ${e}`):ok.push(t);
+  });
+  return{ok,bad,noQty:!seen.qty};
+}
+/* Sicherungs- oder Importdatei prüfen; nur bekannte Felder werden übernommen */
+function readBackup(text,today){
+  let o;try{o=JSON.parse(text)}catch(e){return{error:'Diese Datei lässt sich nicht lesen.'}}
+  if(o?.app!=='trade-buch'||!Array.isArray(o.trades))return{error:'Das ist keine Datei aus dem Trade-Buch.'};
+  const N=v=>typeof v==='number'&&isFinite(v)?v:null,D=v=>/^\d{4}-\d\d-\d\d$/.test(v||'')?isoDate(v)||'':'',ok=[],bad=[],ids=new Set();
+  o.trades.forEach((x,i)=>{
+    const t={id:/^[\w-]{1,40}$/.test(x?.id||'')?x.id:'',name:String(x?.name||'').slice(0,80),qty:N(x?.qty),buyDate:D(x?.buyDate),buyTotal:N(x?.buyTotal),sellDate:D(x?.sellDate),sellTotal:N(x?.sellTotal),div:N(x?.div)||0,note:String(x?.note||'').slice(0,1000),updated:N(x?.updated)||0};
+    if(N(x?.lastPrice)!=null&&D(x?.priceDate)){t.lastPrice=x.lastPrice;t.priceDate=D(x.priceDate)}
+    const e=!t.id||ids.has(t.id)?'Kennung fehlt oder ist doppelt':check(t,today);
+    if(e)bad.push(`Eintrag ${i+1}: ${e}`);else{ids.add(t.id);ok.push(t)}
+  });
+  const g=o.settings,set=g&&N(g.bmRate)!=null&&g.bmRate>-100&&g.bmRate<=1000?{bmName:String(g.bmName||'Benchmark').slice(0,60),bmRate:g.bmRate,method:g.method==='compound'?'compound':'linear'}:null;
+  return{ok,bad,set,date:D(o.exported)};
+}
+function check(t,today){
+  if(!t.name)return'Name fehlt';
+  if(!(t.qty>0))return'Stückzahl fehlt oder ist nicht lesbar';
+  if(!t.buyDate)return'Kaufdatum fehlt oder ist nicht lesbar';
+  if(t.buyDate>today)return'Kaufdatum liegt in der Zukunft';
+  if(!(t.buyTotal>0))return'Kaufpreis fehlt oder ist nicht lesbar';
+  if(t.sellDate||t.sellTotal!=null){
+    if(!t.sellDate)return'Verkaufsdatum fehlt';
+    if(t.sellDate<t.buyDate)return'Verkauf liegt vor dem Kauf';
+    if(t.sellDate>today)return'Verkaufsdatum liegt in der Zukunft';
+    if(!(t.sellTotal>=0)||t.sellTotal==null)return'Verkaufspreis fehlt oder ist nicht lesbar';
+  }
+  return'';
+}
+/* Teilverkauf: verkaufter Teil wird eigener Trade, Kaufpreis und Dividenden anteilig */
+function splitSale(t,qty,sale,newId){
+  const k=qty/t.qty,cut=v=>Math.round((v||0)*k*100)/100,part=v=>Math.round(((v||0)-cut(v))*100)/100;
+  const sold={...t,...sale,id:newId,qty,buyTotal:cut(t.buyTotal),div:cut(t.div)};delete sold.lastPrice;delete sold.priceDate;
+  return{sold,rest:{...t,qty:+(t.qty-qty).toFixed(8),buyTotal:part(t.buyTotal),div:part(t.div)}};
+}
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const nf=(n,a=0,b=a)=>new Intl.NumberFormat('de-DE',{minimumFractionDigits:a,maximumFractionDigits:b}).format(n).replace('-','−');
+const eur=n=>nf(n,2)+'\u00a0€',eur0=n=>Math.abs(n)>=1000?nf(n)+'\u00a0€':eur(n);
+const sg=(n,f)=>(n>0?'+':'')+f(n);
+const pct=x=>{const v=x*100;return v>9999?'> 9.999 %':v<-9999?'< −9.999 %':nf(v,Math.abs(v)>=1000?0:1)+'\u00a0%'};
+const dt=s=>s?`${+s.slice(8,10)}.${+s.slice(5,7)}.${s.slice(0,4)}`:'';
+const tage=n=>n===1?'1 Tag':nf(n)+' Tage';
+const cls=n=>n<0?'dn':'up';
+const inp=n=>n==null||n===''?'':String(n).replace('.',',');
+const DEF={bmName:'Festverzinsliche Anleihe',bmRate:3,method:'linear'};
+const DEMO=[['Beispiel Maschinenbau',40,'2025-01-14',112.4,9.9,'2025-09-22',131.2,9.9,62],['Beispiel Software',15,'2025-03-03',248,9.9,'2025-05-12',231.5,9.9,0],['Beispiel Energie',200,'2025-06-10',18.35,9.9,'2026-06-15',19.1,9.9,140],['Beispiel Halbleiter',12,'2026-02-02',310,9.9,'2026-02-18',342,9.9,0],['Beispiel Pharma',30,'2025-11-05',86.2,9.9,'2026-10-20',87.1,9.9,45],['Beispiel Logistik',60,'2026-05-04',41.8,9.9,'',null,0,0,46.9,'2026-12-18']];
+let trades=[],set={...DEF},db=null,state='load',demo=false,real=null;
+let tab='trades',flt='alle',q='',sort='date',sheet=null,pend={},snap0='';
+const R=()=>({rate:set.bmRate/100,method:set.method});
+const C=t=>calc(t,R());
+
+/* ---- Speicher ----
+   In Claude: Datenbank des Artefakts. Als Web-App: nur localStorage auf diesem Gerät.
+   Die Adresse teilt sich den Speicher mit anderen Apps desselben GitHub-Kontos, daher ein eigener Schlüssel. */
+const LOCAL=!window.claude,LKEY='tradebuch.v1';
+let meta={};
+function save(t,s,m){localStorage.setItem(LKEY,JSON.stringify({trades:t,set:s,meta:m}));trades=t;set=s;meta=m}
+function loadLocal(){
+  try{const o=JSON.parse(localStorage.getItem(LKEY)||'{}');trades=(o.trades||[]).map(upgrade);set={...DEF,...o.set};meta=o.meta||{};state='ok'}catch(e){state='off'}
+  render();
+}
+const installed=()=>navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+const plain=t=>JSON.parse(JSON.stringify(t));
+async function put(t){
+  t={...t,updated:Date.now()};
+  if(LOCAL&&!demo){if(state!=='ok')throw 0;save(trades.some(x=>x.id===t.id)?trades.map(x=>x.id===t.id?plain(t):x):[...trades,plain(t)],set,{...meta,since:meta.since||today()});return}
+  if(!demo){if(!db)throw 0;await db.doc('trades/'+t.id).set(plain(t))}
+  const i=trades.findIndex(x=>x.id===t.id);i<0?trades.push(t):trades[i]=t;
+}
+async function del(id){
+  if(LOCAL&&!demo){if(state!=='ok')throw 0;save(trades.filter(x=>x.id!==id),set,meta);return}
+  if(!demo){if(!db)throw 0;await db.doc('trades/'+id).delete()}
+  trades=trades.filter(x=>x.id!==id);
+}
+async function putSet(n){
+  const m={...set,...n};
+  if(LOCAL&&!demo){if(state!=='ok')throw 0;save(trades,m,meta);return}
+  if(!demo){if(!db)throw 0;await db.doc('settings/main').set(m)}
+  set=m;
+}
+function connect(){
+  if(LOCAL){
+    if(!demo)loadLocal();
+    addEventListener('storage',e=>{if(e.key===LKEY&&!demo)loadLocal()});
+    navigator.storage?.persist?.().catch(()=>{});
+    if('serviceWorker'in navigator&&isSecureContext&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+    return;
+  }
+  const off=()=>{if(state==='load'){state='off';render()}};
+  const timer=setTimeout(off,10000),p=window.claude?.use?.('db');
+  if(!p){clearTimeout(timer);off();return}
+  p.then(d=>{
+    if(!d){clearTimeout(timer);off();return}
+    db=d;
+    d.collection('trades').onSnapshot(s=>{clearTimeout(timer);const l=s.docs.map(x=>upgrade(plain(x.data())));state='ok';if(demo)real.trades=l;else{trades=l;render()}},()=>{clearTimeout(timer);state='off';render()});
+    d.doc('settings/main').onSnapshot(s=>{if(!s.exists)return;const n={...DEF,...s.data()};if(demo)real.set=n;else{set=n;render()}},()=>{});
+  }).catch(()=>{clearTimeout(timer);off()});
+}
+function setDemo(on){
+  if(on===demo)return;
+  if(on){real={trades,set};demo=true;trades=DEMO.map((a,i)=>upgrade({id:'d'+i,name:a[0],qty:a[1],buyDate:a[2],buyPrice:a[3],buyFee:a[4],sellDate:a[5],sellPrice:a[6],sellFee:a[7],div:a[8],lastPrice:a[9]??null,priceDate:a[10]||'',note:''}))}
+  else{demo=false;({trades,set}=real);real=null}
+  render();scrollTo(0,0);
+}
+
+/* ---- Trades ---- */
+function hero(){
+  const cs=trades.map(C).filter(c=>c.sold&&c.has),a=total(cs,R());
+  if(!a.n)return'';
+  const m=Math.max(Math.abs(a.pa),set.bmRate/100,.0001),w=x=>Math.max(1,Math.abs(x)/m*100),d=a.gain-a.bm;
+  return `<section class="hero"><span class="big ${cls(a.gain)}">${sg(a.gain,eur0)}</span><span class="cap">${a.gain<0?'Verlust':'Gewinn'} insgesamt aus ${a.n===1?'deinem verkauften Trade':a.n+' verkauften Trades'}</span>
+  <div class="race"><div class="r"><span class="t"><b>Deine Trades</b><span>${pct(a.pa)} pro Jahr</span></span><span class="b ${a.pa<0?'neg':''}" style="width:${w(a.pa)}%"></span></div>
+  <button data-tab="optionen" aria-label="Benchmark ändern"><span class="t"><u>${esc(set.bmName)}</u><span>${nf(set.bmRate,1,2)} % pro Jahr</span></span><span class="b bm" style="width:${w(set.bmRate/100)}%"></span></button></div>
+  <p class="sum">Zum Benchmark-Zins hätte dasselbe Geld in derselben Zeit ${eur0(a.bm)} gebracht. Du liegst <b class="${cls(d)}">${eur0(Math.abs(d))} ${d<0?'darunter':'darüber'}</b>.</p></section>`;
+}
+function track(c,lim,lo){
+  if(!c.has)return'';
+  const v=Math.max(lo,Math.min(lim,c.pa)),X=x=>(x-lo)/(lim-lo)*100,z=X(0),x=X(v),over=c.pa>lim||c.pa<lo;
+  return `<div class="track" aria-hidden="true"><i class="${v<0?'neg':''}${over?' over':''}" style="left:${Math.min(z,x)}%;width:${Math.max(.8,Math.abs(x-z))}%"></i><s style="left:calc(${X(R().rate)}% - 1px)"></s></div>`;
+}
+function scale(){
+  const cs=trades.map(C).filter(c=>c.has),lim=Math.max(R().rate*2,Math.min(.6,Math.max(.05,...cs.map(c=>Math.abs(c.pa)))));
+  return{lim,lo:cs.some(c=>c.pa<0)?-lim:0};
+}
+const bmNow=t=>bmUntil(t,today(),R());
+function help(){
+  const {lim}=scale(),b=R().rate,L=pct(lim),x=(pa,lo=0)=>track({has:true,pa},lim,lo),it=(h,t,g)=>`<div>${g}<p><b>${h}</b><br><span class="mute">${t}</span></p></div>`;
+  open('help','','Was die Leisten zeigen',`<p class="mute" style="margin-bottom:12px">Jede Leiste zeigt die Rendite pro Jahr eines Trades. Die genaue Zahl steht oben rechts auf der Karte.</p><div class="rows help">
+  ${it('Hellblau ist deine Rendite','Je länger der Balken, desto mehr hat der Trade aufs Jahr gerechnet gebracht.',x(lim*.7))}
+  ${it('Der weiße Strich ist dein Benchmark',`Er steht bei ${nf(set.bmRate,1,2)} %. Reicht der Balken über den Strich, war der Trade besser als „${esc(set.bmName)}“. Endet er davor, war er schlechter.`,x(b*.5))}
+  ${it('Dunkel ist der freie Rest der Skala',`Die Skala reicht gerade bis ${L} pro Jahr und ist bei allen Trades gleich. So kannst du die Balken direkt vergleichen.`,x(lim*.25))}
+  ${it('Eine Pfeilspitze heißt: geht noch weiter',`Der Wert liegt über ${L} und passt nicht mehr auf die Skala. Das passiert vor allem bei Trades, die du nur kurz gehalten hast.`,x(lim*3))}
+  ${it('Rosa nach links ist ein Verlust','Sobald ein Trade im Minus ist, rückt die Null bei allen Leisten in die Mitte.',x(-lim*.5,-lim))}</div>
+  <p class="mute" style="margin-top:14px">Offene Trades haben erst eine Leiste, wenn du einen aktuellen Kurs einträgst.</p>`,'Schließen');
+}
+function list(){
+  const s=q.trim().toLowerCase();
+  let l=trades.map(t=>({t,c:C(t)})).filter(({t,c})=>(flt==='alle'||(flt==='offen')!==c.sold)&&(!s||(t.name+' '+(t.note||'')).toLowerCase().includes(s)));
+  const v={date:x=>x.c.sold?x.t.sellDate:'9'+x.t.buyDate,pa:x=>x.c.has?x.c.pa:-1e99,gain:x=>x.c.has?x.c.gain:-1e99}[sort];
+  l.sort(sort==='name'?(a,b)=>a.t.name.localeCompare(b.t.name,'de'):(a,b)=>{const x=v(a),y=v(b);return x<y?1:x>y?-1:0});
+  if(!l.length)return`<p class="mute" style="padding:20px 0">Hier passt kein Trade zu Suche und Filter.</p>`;
+  const {lim,lo}=scale();
+  return `<button class="key" data-help><span>Balken: Rendite pro Jahr, Strich: Benchmark</span><b>Erklärung</b></button>`+l.map(({t,c})=>`<button class="trade" data-open="${esc(t.id)}"><span class="top"><span class="n">${esc(t.name)}</span>${c.has?`<span class="pa ${cls(c.pa)}">${pct(c.pa)} <small>p. a.</small></span>`:'<span class="mute small">Kurs fehlt</span>'}</span>
+  <span class="bot"><span>${c.sold?`${dt(t.buyDate)} bis ${dt(t.sellDate)}, ${tage(c.days)}`:`offen seit ${dt(t.buyDate)}, ${tage(dn(today())-dn(t.buyDate))}`}</span>${c.has?'':`<span>Einsatz <b>${eur0(c.cap)}</b></span>`}</span>${c.has?`<span class="bot"><span>${c.gain<0?'Verlust':'Ertrag'} <b>${sg(c.gain,eur0)}</b> (${sg(c.r,pct)})</span><span>Benchmark${c.sold?'':' bis heute'} <b>${eur0(c.sold?c.bm:bmNow(t))}</b></span></span>`:`<span class="bot"><span>Benchmark bis heute</span><b>${sg(bmNow(t),eur0)}</b></span>`}${track(c,lim,lo)}</button>`).join('');
+}
+const SORT=[['date','Neueste'],['pa','Rendite p. a.'],['gain','Gewinn in €'],['name','Name']];
+function vTrades(){
+  if(state==='load'&&!demo)return'<div class="empty"><p>Trades werden geladen …</p></div>';
+  if(!trades.length)return`<section class="empty"><h2>Jeder Trade, auf ein Jahr gerechnet</h2><p>Trage Kauf und Verkauf ein. Du siehst sofort den Gewinn, die Rendite pro Jahr und ob eine Anleihe besser gewesen wäre.</p>
+  ${LOCAL&&!installed()?'<p class="note" style="color:var(--ink);padding:12px 14px">Lege die App zuerst auf den Home-Bildschirm und öffne sie dort. Sonst landen deine Daten nur in diesem Browser. iPhone: Teilen, dann „Zum Home-Bildschirm“. Android: Menü, dann „App installieren“.</p>':''}<button class="btn p" data-new>Ersten Trade eintragen</button>${LOCAL?'<button class="btn" data-file>Importdatei oder Sicherung laden</button>':''}<button class="btn" data-imp>Aus Excel übernehmen</button><button class="btn" data-demo="1">Mit Beispieldaten ansehen</button></section>`;
+  return hero()+`<div class="seg" role="group" aria-label="Filter">${[['alle','Alle'],['offen','Offen'],['verkauft','Verkauft']].map(([k,n])=>`<button data-flt="${k}" aria-pressed="${flt===k}">${n}</button>`).join('')}</div>
+  <div class="tools"><input id="q" type="search" placeholder="Suchen" aria-label="Trades durchsuchen" value="${esc(q)}"><select id="sort" aria-label="Sortieren">${SORT.map(([k,n])=>`<option value="${k}" ${k===sort?'selected':''}>${n}</option>`).join('')}</select></div><div id="list">${list()}</div>`;
+}
+
+/* ---- Auswertung ---- */
+let pts=[];
+function vStats(){
+  const all=trades.map(t=>({t,c:C(t)})),s=all.filter(x=>x.c.sold&&x.c.has),o=all.filter(x=>!x.c.sold);
+  if(!all.length)return'<section class="empty"><h2>Noch nichts auszuwerten</h2><p>Sobald du Trades eingetragen hast, stehen hier Trefferquote, Verlauf und Jahresvergleich.</p><button class="btn p" data-new>Trade eintragen</button></section>';
+  let h='';
+  if(s.length){
+    const a=total(s.map(x=>x.c),R()),win=s.filter(x=>x.c.gain>0).length,bt=s.filter(x=>x.c.beats).length,by={};
+    s.forEach(x=>(by[x.t.sellDate.slice(0,4)]??=[]).push(x.c));
+    const rk=[...s].sort((x,y)=>y.c.pa-x.c.pa),line=(n,x)=>`<button data-open="${esc(x.t.id)}"><span><span class="mute small">${n}</span><br>${esc(x.t.name)}</span><b class="${cls(x.c.pa)}">${pct(x.c.pa)}</b></button>`;
+    h+=`<h2 class="sec">Verkaufte Trades</h2><div class="kp"><div><b class="${cls(a.gain)}">${sg(a.gain,eur0)}</b><span>Gewinn insgesamt</span></div><div><b>${pct(a.pa)}</b><span>Rendite pro Jahr</span></div><div><b>${bt} von ${s.length}</b><span>besser als der Benchmark</span></div><div><b>${win} von ${s.length}</b><span>mit Gewinn verkauft</span></div></div>
+    <h2 class="sec">Gewinn gegen Benchmark</h2><div class="lg"><span><i></i>Deine Trades</span><span><i class="w"></i>${esc(set.bmName)}</span></div><svg id="ch" role="img" aria-label="Aufsummierter Gewinn deiner Trades im Vergleich zum Benchmark"></svg><p id="chT" class="mute" aria-live="polite"></p>
+    <h2 class="sec">Nach Verkaufsjahr</h2><table><thead><tr><th>Jahr</th><th>Gewinn</th><th>pro Jahr</th><th>ggü. Benchmark</th></tr></thead><tbody>${Object.keys(by).sort().reverse().map(y=>{const b=total(by[y],R()),d=b.gain-b.bm;return`<tr><td>${esc(y)}</td><td>${nf(b.gain)} €</td><td>${pct(b.pa)}</td><td class="${cls(d)}">${sg(d,n=>nf(n))} €</td></tr>`}).join('')}</tbody></table>
+    ${s.length>1?`<h2 class="sec">Bester und schwächster Trade</h2><div class="rows">${line('Höchste Rendite pro Jahr',rk[0])}${line('Niedrigste Rendite pro Jahr',rk[rk.length-1])}</div>`:''}`;
+  }
+  if(o.length){
+    const p=o.filter(x=>x.c.has),g=p.reduce((n,x)=>n+x.c.gain,0);
+    h+=`<h2 class="sec">Noch offen</h2><div class="rows"><div><span>Investiert in ${o.length===1?'1 Position':o.length+' Positionen'}</span><b>${eur0(o.reduce((n,x)=>n+x.c.cap,0))}</b></div><div><span>Benchmark-Ertrag bis heute, ${nf(set.bmRate,1,2)} %</span><b>${sg(o.reduce((n,x)=>n+bmNow(x.t),0),eur0)}</b></div>${p.length?`<div><span>Buchgewinn nach letztem Kurs${p.length<o.length?` (${p.length} von ${o.length} mit Kurs)`:''}</span><b class="${cls(g)}">${sg(g,eur0)}</b></div>`:''}</div>`;
+  }
+  return h;
+}
+function draw(){
+  const el=$('#ch');if(!el)return;
+  const W=el.clientWidth,H=240,s=trades.map(t=>({t,c:C(t)})).filter(x=>x.c.sold&&x.c.has).sort((a,b)=>a.t.sellDate<b.t.sellDate?-1:1);
+  if(!W||!s.length)return;
+  const x0=Math.min(...s.map(x=>dn(x.t.buyDate))),x1=dn(s[s.length-1].t.sellDate);let g=0,b=0;
+  pts=[];for(const x of s){g+=x.c.gain;b+=x.c.bm;const d=dn(x.t.sellDate),l=pts[pts.length-1];if(l&&l.d===d){l.g=g;l.b=b}else pts.push({d,g,b,s:x.t.sellDate})}
+  let hi=Math.max(0,...pts.flatMap(p=>[p.g,p.b])),lo=Math.min(0,...pts.flatMap(p=>[p.g,p.b]));if(hi===lo)hi=1;
+  const raw=(hi-lo)/3,e=10**Math.floor(Math.log10(raw)),st=[1,2,5,10].map(k=>k*e).find(k=>k>=raw);hi=Math.ceil(hi/st)*st;lo=Math.floor(lo/st)*st;
+  const L=58,X=d=>L+(d-x0)/Math.max(1,x1-x0)*(W-L-8),Y=v=>10+(hi-v)/(hi-lo)*(H-40);
+  const path=k=>{let p=`M${L} ${Y(0)}`;for(const c of pts)p+=`H${X(c.d)}V${Y(c[k])}`;return p};
+  let grid='';for(let v=lo;v<=hi+st/2;v+=st)grid+=`<path d="M${L} ${Y(v)}H${W-8}" stroke="rgba(176,200,223,${Math.abs(v)<st/2?.6:.18})"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${nf(v,0,2)}</text>`;
+  const D=n=>dt(new Date(n*DAY).toISOString().slice(0,10));
+  el.innerHTML=grid+`<text x="${L}" y="${H-6}">${D(x0)}</text><text x="${W-8}" y="${H-6}" text-anchor="end">${D(x1)}</text><path d="${path('b')}" fill="none" stroke="#fff" stroke-width="2"/><path d="${path('g')}" fill="none" stroke="var(--sky)" stroke-width="2"/><g id="cur"></g>`;
+  const show=i=>{const p=pts[i];$('#cur').innerHTML=`<path d="M${X(p.d)} 10V${H-30}" stroke="var(--mute)"/><circle cx="${X(p.d)}" cy="${Y(p.b)}" r="5" fill="#fff" stroke="#0a2540" stroke-width="2"/><circle cx="${X(p.d)}" cy="${Y(p.g)}" r="5" fill="var(--sky)" stroke="#0a2540" stroke-width="2"/>`;$('#chT').textContent=`Bis ${dt(p.s)}: ${sg(p.g,eur0)} mit deinen Trades, ${sg(p.b,eur0)} mit dem Benchmark. Tippe in den Verlauf für andere Tage.`};
+  show(pts.length-1);
+  el.onpointermove=el.onpointerdown=ev=>{const x=ev.clientX-el.getBoundingClientRect().left;let j=0;pts.forEach((p,i)=>{if(Math.abs(X(p.d)-x)<Math.abs(X(pts[j].d)-x))j=i});show(j)};
+}
+
+/* ---- Benchmark & Daten ---- */
+function vOpt(){
+  return `<h2 class="sec">Benchmark</h2><p class="mute" style="margin-bottom:12px">Womit willst du deine Trades vergleichen? Zum Beispiel mit dem Zins einer Anleihe oder deines Tagesgelds.</p>
+  <form id="bmF"><label class="f"><span>Bezeichnung</span><input id="bmName" maxlength="60" value="${esc(set.bmName)}"></label><label class="f"><span>Zins pro Jahr in %</span><input id="bmRate" inputmode="decimal" autocomplete="off" value="${esc(inp(set.bmRate))}"></label><p class="err" id="bmE" role="alert"></p><button class="btn p" style="margin-top:0">Benchmark speichern</button></form>
+  <h2 class="sec">Hochrechnung auf ein Jahr</h2><div class="seg" role="group"><button data-m="linear" aria-pressed="${set.method==='linear'}">Einfach</button><button data-m="compound" aria-pressed="${set.method==='compound'}">Mit Zinseszins</button></div>
+  <p class="mute" style="margin-top:10px">${set.method==='linear'?'Rendite × 365 ÷ Haltetage. 5 % in 73 Tagen ergeben 25 % pro Jahr.':'(1 + Rendite) hoch (365 ÷ Haltetage) − 1. 5 % in 73 Tagen ergeben 27,6 % pro Jahr, weil der Gewinn gedanklich wieder angelegt wird.'} Der Benchmark wird genauso gerechnet, ohne Steuern.</p>
+  <h2 class="sec">Daten</h2>${LOCAL&&!demo?`${trades.length?'<button class="btn" data-backup>Jetzt sichern</button>':''}<button class="btn" data-file>Importdatei oder Sicherung laden</button>`:''}<button class="btn" data-imp>Aus Excel übernehmen</button>${trades.length?'<button class="btn" id="csv">Alle Trades für Excel kopieren</button>':''}${demo?'':'<button class="btn" data-demo="1">Beispieldaten ansehen</button>'}
+  <p class="mute" style="margin-top:12px">${LOCAL?`Deine Trades liegen nur auf diesem Gerät und werden nirgendwohin übertragen. Wenn du die App oder die Browserdaten löschst, sind sie weg. ${meta.backup?'Letzte Sicherung: '+dt(meta.backup)+'.':'Es gibt noch keine Sicherung.'}`:'Deine Trades liegen privat in deinem Claude-Konto und sind auf Handy und Computer gleich.'}</p>`;
+}
+
+/* ---- Sichern und Laden (Web-App) ---- */
+const backupAge=()=>{const d=meta.backup||meta.since;return d?dn(today())-dn(d):0};
+async function backup(){
+  const name=`trade-buch-sicherung-${today()}.json`,f=new File([JSON.stringify({app:'trade-buch',version:1,exported:today(),settings:set,trades},null,1)],name,{type:'application/json'});
+  const done=()=>{try{save(trades,set,{...meta,backup:today()})}catch(e){}render()};
+  if(/iphone|ipad|android/i.test(navigator.userAgent)&&navigator.canShare?.({files:[f]})){
+    try{await navigator.share({files:[f]});done();toast('Sicherung erstellt');return}catch(e){if(e.name==='AbortError')return}
+  }
+  const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+  done();toast('Sicherung heruntergeladen');
+}
+function loadFile(){
+  open('load','','Datei laden',`<p class="mute" style="margin-bottom:12px">Wähle eine Importdatei oder eine Sicherung aus dem Trade-Buch (Endung .json).</p><form id="lf" novalidate><label class="f"><span>Datei</span><input id="fJson" type="file" accept=".json,application/json"></label><div id="pv"></div>${END}</form>`);
+}
+function previewFile(r){
+  pend=r;const p=$('#pv');
+  if(r.error){p.innerHTML=`<p class="dn">${esc(r.error)}</p>`;return}
+  const neu=r.ok.filter(t=>!trades.some(x=>x.id===t.id)).length,n=r.ok.length;
+  p.innerHTML=`${n?`<div class="rows" style="margin-bottom:10px">${r.ok.slice(0,5).map(t=>{const c=C(t);return`<div><span>${esc(t.name)}<br><span class="mute small">${dt(t.buyDate)}, ${eur(c.cap)}</span></span><b>${c.has?sg(c.gain,eur):'offen'}</b></div>`}).join('')}${n>5?`<div><span class="mute">und ${n-5} weitere</span></div>`:''}</div>`:'<p class="mute">In der Datei stehen keine Trades.</p>'}${r.bad.length?`<p class="dn" style="margin-bottom:10px">Nicht lesbar: ${esc(r.bad.slice(0,6).join('; '))}</p>`:''}
+  ${!n?'':!trades.length?`<button type="button" class="btn p" data-load="all">${n===1?'1 Trade':n+' Trades'} übernehmen</button>`:`${neu?`<button type="button" class="btn p" data-load="add">${neu===1?'1 neuen Trade':neu+' neue Trades'} ergänzen</button>`:'<p class="mute">Alle Trades aus der Datei sind schon in der App.</p>'}<button type="button" class="btn d" data-load="all">Alles durch die Datei ersetzen</button><p class="mute small" style="margin-top:8px">Ersetzen löscht deine ${trades.length===1?'1 vorhandenen Trade':trades.length+' vorhandenen Trades'} in der App.</p>`}`;
+}
+function takeFile(how){
+  const old=[trades,set,meta],r=pend,all=how==='all';
+  try{save(all?r.ok:[...trades,...r.ok.filter(t=>!trades.some(x=>x.id===t.id))],all&&r.set?r.set:set,{...meta,since:meta.since||today()})}catch(e){$('#fE').textContent='Speichern hat nicht geklappt. Bitte noch einmal versuchen.';return}
+  close();tab='trades';render();scrollTo(0,0);
+  toast(all?`${r.ok.length===1?'1 Trade':r.ok.length+' Trades'} übernommen`:'Neue Trades ergänzt',old[0].length?()=>{try{save(...old);render()}catch(e){fail()}}:null);
+}
+
+/* ---- Anzeige ---- */
+function render(){
+  const a=document.activeElement,keep=a&&['q','bmName','bmRate'].includes(a.id);
+  document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  if(keep){if(a.id==='q'&&$('#list'))$('#list').innerHTML=list();return}
+  $('#main').innerHTML=(demo?'<div class="note"><span>Beispieldaten, nichts davon wird gespeichert</span><button data-demo="">Beenden</button></div>':state==='off'?`<div class="note"><span>Der Speicher ist nicht erreichbar. ${LOCAL?'Bitte erlaube dem Browser, Websitedaten zu speichern, und öffne die App neu.':'Bitte melde dich bei Claude an und öffne die App neu.'}</span></div>`:LOCAL&&trades.length&&backupAge()>=30?`<div class="note"><span>${meta.backup?'Letzte Sicherung vor '+tage(backupAge()):'Noch keine Sicherung gemacht'}</span><button data-backup>Jetzt sichern</button></div>`:'')+({trades:vTrades,auswertung:vStats,optionen:vOpt})[tab]();
+  draw();
+  if(sheet?.kind==='show'){trades.some(t=>t.id===sheet.id)?showTrade(sheet.id):close()}
+}
+let tT;function toast(m,undo){const e=$('#toast');e.innerHTML=`<span>${esc(m)}</span>${undo?'<button>Rückgängig</button>':''}`;e.hidden=false;if(undo)e.querySelector('button').onclick=()=>{e.hidden=true;undo()};clearTimeout(tT);tT=setTimeout(()=>e.hidden=true,undo?8000:4000)}
+const fail=()=>toast('Speichern hat nicht geklappt. Bitte noch einmal versuchen.');
+
+/* ---- Fenster ---- */
+const dlg=$('#dlg');
+function open(kind,id,title,html,x='Abbrechen'){sheet={kind,id};$('#dlgT').textContent=title;$('#dlgX').textContent=x;$('#dlgB').innerHTML=html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0;snap0=JSON.stringify(vals())}
+function close(){sheet=null;if(dlg.open)dlg.close()}
+const vals=()=>Object.fromEntries([...document.querySelectorAll('#dlgB input,#dlgB textarea')].map(e=>[e.id,e.type==='checkbox'?e.checked:e.value]));
+const dirty=()=>JSON.stringify(vals())!==snap0;
+let warned=0;
+function tryClose(){if(sheet&&!['show','load'].includes(sheet.kind)&&dirty()&&Date.now()-warned>4000){warned=Date.now();const e=$('#fE');if(e){e.textContent='Noch nicht gespeichert. Zum Verwerfen erneut tippen.';e.scrollIntoView({block:'nearest'})}return}warned=0;close()}
+dlg.addEventListener('cancel',e=>{e.preventDefault();tryClose()});
+dlg.addEventListener('click',e=>{if(e.target===dlg&&e.clientY<dlg.getBoundingClientRect().top)tryClose()});
+$('#dlgX').onclick=tryClose;
+
+function verdict(c){
+  return c.more>=0?`<b class="up">${eur(c.more)} mehr</b> als mit ${nf(set.bmRate,1,2)} % Benchmark`:`<b class="dn">${eur(-c.more)} weniger</b> als mit ${nf(set.bmRate,1,2)} % Benchmark`;
+}
+function showTrade(id){
+  const t=trades.find(x=>x.id===id);if(!t)return;const c=C(t),r=(a,b,k='')=>`<div><span class="mute">${a}</span><b class="${k}">${b}</b></div>`;
+  open('show',id,t.name,(c.has?`<span class="det ${cls(c.pa)}">${pct(c.pa)}</span><p class="mute">pro Jahr${c.sold?'':', Stand '+dt(t.priceDate)}</p><p style="margin:10px 0 16px;font-size:17px">${verdict(c)}</p>${c.days<30?`<p class="note">Nur ${tage(c.days)} gehalten. Auf ein Jahr hochgerechnet wirkt das Ergebnis extremer, als es ist.</p>`:''}`:'<p class="mute" style="margin-bottom:16px">Noch offen. Trage einen aktuellen Kurs ein, um den Zwischenstand zu sehen.</p>')+
+  `<div class="rows">${c.has?r(c.sold?'Tatsächlicher Ertrag':'Buchgewinn',sg(c.gain,eur),cls(c.gain))+r('Traderendite',sg(c.r,pct),cls(c.r))+r(c.sold?`Benchmark, ${nf(set.bmRate,1,2)} % im selben Zeitraum`:`Benchmark bis ${dt(t.priceDate)}`,eur(c.bm))+r('Haltedauer',tage(c.days)):''}${c.sold?'':r(`Benchmark bis heute, ${nf(set.bmRate,1,2)} %`,sg(bmNow(t),eur))}${r('Kaufdatum',dt(t.buyDate))}${r('Kaufpreis brutto',eur(c.cap))}${r('Stückzahl',nf(t.qty,0,6))}${r('Kaufkurs pro Stück',nf(c.cap/t.qty,2,4)+'\u00a0€')}${c.sold?r('Verkaufsdatum',dt(t.sellDate))+r('Verkaufspreis netto',eur(t.sellTotal))+r('Verkaufskurs pro Stück',nf(t.sellTotal/t.qty,2,4)+'\u00a0€'):t.lastPrice!=null?r('Letzter Kurs',nf(t.lastPrice,2,4)+'\u00a0€'):''}${t.div?r('Dividenden',eur(t.div)):''}${t.note?`<div><span style="text-align:left;white-space:pre-wrap">${esc(t.note)}</span></div>`:''}</div>
+  ${c.sold?'':`<button class="btn p" data-sell="${esc(id)}">Verkauf eintragen</button><button class="btn" data-price="${esc(id)}">Aktuellen Kurs eintragen</button>`}<button class="btn" data-edit="${esc(id)}">Bearbeiten</button><button class="btn d" data-del="${esc(id)}">Löschen</button>`,'Schließen');
+}
+const F=(id,l,v,a='inputmode="decimal"',h='')=>`<label class="f"><span>${l}</span><input id="${id}" autocomplete="off" ${a} value="${esc(v)}">${h?`<small>${h}</small>`:''}</label>`;
+const END='<p class="err" id="fE" role="alert"></p>';
+function form(id,v){
+  const t=trades.find(x=>x.id===id),n=t||{buyDate:today()},m=`type="date" max="${today()}"`;
+  open('form',id,t?'Trade bearbeiten':'Neuer Trade',`<form id="tf" novalidate>${F('fName','Aktie',n.name||'','maxlength="80" placeholder="z. B. Allianz"')}
+  <div class="g2">${F('fBD','Kaufdatum',n.buyDate,m)}${F('fQ','Stück',inp(n.qty))}</div>${F('fBT','Kaufpreis brutto in €',inp(n.buyTotal),undefined,'Gesamtbetrag inklusive aller Gebühren')}
+  <div class="g2">${F('fSD','Verkaufsdatum',n.sellDate||'',m,'Leer lassen, wenn noch offen')}${F('fST','Verkaufspreis netto in €',inp(n.sellTotal),undefined,'Was auf dem Konto landet')}</div>${F('fDiv','Dividenden in €, falls es welche gab',inp(n.div||''),'inputmode="decimal" placeholder="0"')}
+  <label class="f"><span>Notiz</span><textarea id="fNote" maxlength="1000">${esc(n.note||'')}</textarea></label><div class="live" id="live" hidden></div>${END}<button class="btn p" style="margin-top:0">Speichern</button></form>`);
+  fill(v);live();
+}
+function sell(id,v){
+  const t=trades.find(x=>x.id===id);if(!t)return;
+  open('sell',id,t.name+' verkaufen',`<form id="sf" novalidate><div class="g2">${F('fSD','Verkaufsdatum',today(),`type="date" max="${today()}"`)}${F('fQ','Stück',inp(t.qty),undefined,`Du hältst ${nf(t.qty,0,6)}. Bei weniger bleibt der Rest offen.`)}</div>${F('fST','Verkaufspreis netto in €','',undefined,'Gesamtbetrag nach Gebühren, der auf dem Konto landet')}<div class="live" id="live" hidden></div>${END}<button class="btn p" style="margin-top:0">Verkauf speichern</button></form>`);
+  fill(v);live();
+}
+function price(id,v){
+  const t=trades.find(x=>x.id===id);if(!t)return;
+  open('price',id,'Aktueller Kurs',`<form id="pf" novalidate>${F('fLP',esc(t.name)+', Kurs in €',inp(t.lastPrice))}${F('fPD','Stand vom',today(),`type="date" min="${esc(t.buyDate)}" max="${today()}"`)}<div class="live" id="live" hidden></div>${END}<button class="btn p" style="margin-top:0">Kurs speichern</button></form>`);
+  fill(v);live();
+}
+function imp(v){
+  open('imp','','Aus Excel übernehmen',`<p class="mute" style="margin-bottom:12px">Markiere deine Tabelle in Excel samt Überschriften, kopiere sie und füge sie hier ein. Das geht am Computer am leichtesten. Eine CSV-Datei klappt auch.</p><p class="small mute" style="margin-bottom:12px">Gelesen werden Aktie, Kaufdatum, Kaufpreis brutto, Stückzahl, Verkaufsdatum und Verkaufspreis netto, dazu Dividenden und Notiz, falls vorhanden. Ertrag, Haltedauer, Renditen und Benchmark rechnet die App selbst.</p>
+  <form id="if" novalidate><label class="f"><span>Tabelle</span><textarea id="fT" style="min-height:130px"></textarea></label><label class="f"><span>oder CSV-Datei</span><input id="fFile" type="file" accept=".csv,.txt,text/csv"></label><div id="pv"></div>${END}<button class="btn p" id="ib" style="margin-top:0" disabled>Übernehmen</button></form>`);
+  fill(v);preview();
+}
+function fill(v){if(v)for(const k in v){const e=document.getElementById(k);if(e&&e.type!=='file')e.value=v[k]}}
+function preview(){
+  const s=$('#fT').value;pend={};$('#pv').innerHTML='';$('#ib').disabled=true;$('#ib').textContent='Übernehmen';if(!s.trim())return;
+  const r=readTable(s,today());
+  if(r.error){$('#pv').innerHTML=`<p class="dn" style="margin-bottom:10px">${esc(r.error)}</p>`;return}
+  const key=t=>[t.name,t.buyDate,t.buyTotal,t.qty,t.sellDate||''].join('|'),have=new Set(trades.map(key)),neu=r.ok.filter(t=>!have.has(key(t))),dup=r.ok.length-neu.length;
+  pend=neu;
+  $('#pv').innerHTML=`${r.noQty?'<p class="note">Keine Spalte für die Stückzahl gefunden. Ich rechne mit 1 Stück, das passt, wenn deine Preise Gesamtbeträge sind.</p>':''}${neu.length?`<div class="rows" style="margin-bottom:10px">${neu.slice(0,5).map(t=>{const c=C(t);return`<div><span>${esc(t.name)}<br><span class="mute small">${dt(t.buyDate)}, ${eur(c.cap)}</span></span><b>${c.has?sg(c.gain,eur):'offen'}</b></div>`}).join('')}${neu.length>5?`<div><span class="mute">und ${neu.length-5} weitere</span></div>`:''}</div>`:''}${dup?`<p class="mute">${dup} schon vorhanden, werden übersprungen.</p>`:''}${r.bad.length?`<p class="dn">Nicht lesbar: ${esc(r.bad.slice(0,6).join('; '))}${r.bad.length>6?' und weitere':''}</p>`:''}`;
+  if(neu.length){$('#ib').disabled=false;$('#ib').textContent=neu.length===1?'1 Trade übernehmen':neu.length+' Trades übernehmen'}
+}
+const val=i=>document.getElementById(i)?.value.trim()??'';
+const bad=(i,m)=>{throw{id:i,m}};
+const opt=(i,l)=>{const s=val(i);if(!s)return 0;const n=num(s);if(n==null||n<0)bad(i,l+' ist keine gültige Zahl');return n};
+const FE=[[/^Name/,'fName'],[/^Stück/,'fQ'],[/^Kaufdatum/,'fBD'],[/^Kaufpreis/,'fBT'],[/^Verkaufsdatum|^Verkauf liegt/,'fSD'],[/^Verkaufspreis/,'fST']];
+const checked=t=>{const e=check(t,today());if(e)bad(FE.find(x=>x[0].test(e))?.[1],e);return t};
+function readForm(){
+  if(sheet.kind==='form'){
+    const o=trades.find(x=>x.id===sheet.id)||{id:''};
+    if(val('fST')&&num(val('fST'))==null)bad('fST','Verkaufspreis ist nicht lesbar');
+    const t={...o,name:val('fName'),qty:num(val('fQ')),buyDate:val('fBD'),buyTotal:num(val('fBT')),sellDate:val('fSD'),sellTotal:num(val('fST')),div:opt('fDiv','Dividende'),note:val('fNote')};
+    return checked(t);
+  }
+  const t=trades.find(x=>x.id===sheet.id);
+  if(!t)bad('','Dieser Trade wurde inzwischen gelöscht');
+  if(sheet.kind==='price'){const p=num(val('fLP')),d=val('fPD');if(p==null||p<0)bad('fLP','Kurs fehlt oder ist nicht lesbar');if(!d||d<t.buyDate||d>today())bad('fPD','Datum muss zwischen Kauf und heute liegen');return{...t,lastPrice:p,priceDate:d}}
+  const qty=num(val('fQ'));if(!(qty>0)||qty>t.qty)bad('fQ',`Stück muss zwischen 0 und ${nf(t.qty,0,6)} liegen`);
+  const sale={sellDate:val('fSD'),sellTotal:num(val('fST'))};
+  checked({...t,...sale});if(!sale.sellDate)bad('fSD','Verkaufsdatum fehlt');
+  if(qty<t.qty){const s=splitSale(t,qty,sale,sheet.nid??=uid());return Object.assign(s.sold,{_rest:s.rest})}
+  return{...t,...sale};
+}
+function live(){
+  const e=$('#live');if(!e)return;
+  try{const t=readForm(),c=C(t),u='Kaufkurs '+nf(t.buyTotal/t.qty,2,4)+' €'+(t.sellTotal!=null?', Verkaufskurs '+nf(t.sellTotal/t.qty,2,4)+' €':'')+' pro Stück';if(!c.has){e.innerHTML=`<p>${u}</p>`;e.hidden=false;return}e.innerHTML=`<span class="x ${cls(c.pa)}">${pct(c.pa)}</span> <span class="mute">pro Jahr</span><p>${sg(c.gain,eur)} (${sg(c.r,pct)}) nach ${tage(c.days).replace(/Tage$/,"Tagen")}, ${verdict(c)}</p><p class="small mute">${u}</p>`;e.hidden=false}catch(x){e.hidden=true}
+}
+$('#dlgB').addEventListener('input',e=>{warned=0;e.target.removeAttribute('aria-invalid');if($('#fE'))$('#fE').textContent='';if(e.target.id==='fT')preview();else if(!/^f(File|Json)$/.test(e.target.id))live()});
+$('#dlgB').addEventListener('change',async e=>{
+  if(e.target.id==='fJson'&&e.target.files[0]){const x=await e.target.files[0].text();if($('#pv'))previewFile(readBackup(x,today()));return}
+  if(e.target.id!=='fFile'||!e.target.files[0])return;
+  const b=await e.target.files[0].arrayBuffer();let s;try{s=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(x){s=new TextDecoder('windows-1252').decode(b)}
+  if($('#fT')){$('#fT').value=s.replace(/^\ufeff/,'');preview()}
+});
+$('#dlgB').addEventListener('submit',async e=>{
+  e.preventDefault();const b=e.target.querySelector('.btn.p'),E=$('#fE');if(b.disabled)return;
+  let t;
+  try{t=sheet.kind==='imp'?null:readForm()}catch(x){if(!x.m)throw x;E.textContent=x.m;const f=document.getElementById(x.id);if(f){f.setAttribute('aria-invalid','true');f.focus()}return}
+  b.disabled=true;
+  try{
+    if(sheet.kind==='imp'){
+      const l=[...pend];let n=0;
+      for(const x of l){b.textContent=`${++n} von ${l.length} …`;x.id??=uid();await put(x)}
+      close();tab='trades';render();toast(l.length===1?'1 Trade übernommen':l.length+' Trades übernommen');return;
+    }
+    const rest=t._rest;delete t._rest;t.id||=sheet.nid??=uid();
+    await put(t);
+    if(rest)await put(rest);
+    close();render();toast(rest?`Verkauft. ${nf(rest.qty,0,6)} Stück bleiben offen.`:'Gespeichert');
+  }catch(x){b.disabled=false;if(sheet?.kind==='imp')preview();if($('#fE'))$('#fE').textContent='Speichern hat nicht geklappt. Bitte noch einmal versuchen.'}
+});
+
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(b.id==='add'||'new'in d)form('');
+  else if(d.tab){tab=d.tab;b.blur();render();scrollTo(0,0)}
+  else if(d.flt){flt=d.flt;render()}
+  else if(d.open)showTrade(d.open);
+  else if(d.edit)form(d.edit);
+  else if(d.sell)sell(d.sell);
+  else if(d.price)price(d.price);
+  else if('imp'in d)imp();
+  else if('help'in d)help();
+  else if('backup'in d)backup();
+  else if('file'in d)loadFile();
+  else if(d.load)takeFile(d.load);
+  else if('demo'in d){tab='trades';setDemo(!!d.demo)}
+  else if(d.del){const t=trades.find(x=>x.id===d.del);if(!t)return;b.disabled=true;try{await del(t.id);close();render();toast('Trade gelöscht',()=>put(t).then(render,fail))}catch(x){close();fail()}}
+  else if(d.m){try{await putSet({method:d.m});render()}catch(x){fail()}}
+  else if(b.id==='csv'){
+    const n=v=>v==null||v===''?'':String(v).replace('.',','),cell=v=>/[\t\n"]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+    const tx=v=>/^[=+@-]/.test(v||'')?"'"+v:v||'',rows=[['Nr.','Aktie','Kaufdatum','Kaufpreis brutto','Stückzahl','Kaufkurs pro Stück','Verkaufsdatum','Verkaufspreis netto','Verkaufskurs pro Stück','Dividenden','Tatsächlicher Ertrag','Haltedauer in Tagen','Rendite p. a. in %','Traderendite in %','Benchmark in €','Notiz']];
+    [...trades].sort((a,b)=>a.buyDate<b.buyDate?-1:1).forEach((t,i)=>{const c=C(t),f=(x,k=2)=>c.has?n(x.toFixed(k)):'';rows.push([String(i+1),tx(t.name),dt(t.buyDate),n(t.buyTotal),n(t.qty),n((t.buyTotal/t.qty).toFixed(4)),dt(t.sellDate),n(t.sellTotal),t.sellTotal==null?'':n((t.sellTotal/t.qty).toFixed(4)),n(t.div||''),f(c.gain),f(c.days,0),f(c.pa*100),f(c.r*100),f(c.bm),tx(t.note)])});
+    try{await navigator.clipboard.writeText(rows.map(r=>r.map(cell).join('\t')).join('\n'));toast('Kopiert. In Excel einfach einfügen.')}catch(x){toast('Kopieren wurde vom Browser abgelehnt')}
+  }
+});
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('#list').innerHTML=list()}});
+document.addEventListener('change',e=>{if(e.target.id==='sort'){sort=e.target.value;$('#list').innerHTML=list()}});
+document.addEventListener('submit',async e=>{
+  if(e.target.id!=='bmF')return;e.preventDefault();
+  const r=num($('#bmRate').value);if(r==null||r<=-100||r>1000){$('#bmE').textContent='Bitte einen Zins in Prozent eintragen, zum Beispiel 3,2';return}
+  try{await putSet({bmName:val('bmName')||DEF.bmName,bmRate:r});document.activeElement?.blur();render();toast('Benchmark gespeichert')}catch(x){fail()}
+});
+let day=today();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&day!==today()){day=today();render()}});
+const chO=new ResizeObserver(draw);chO.observe($('#main'));
+/* offene Eingaben überstehen ein Update der App */
+window.claude?.hot?.snapshot?.(()=>({tab,flt,sort,demo,sheet:sheet&&{...sheet,v:vals()},bm:$('#bmRate')&&{n:$('#bmName').value,r:$('#bmRate').value}}));
+function start(d){
+  d=d||{};tab=d.tab||tab;flt=d.flt||flt;sort=d.sort||sort;if(d.demo)setDemo(true);else render();connect();
+  if(d.bm&&$('#bmRate')){$('#bmName').value=d.bm.n;$('#bmRate').value=d.bm.r}
+  const s=d.sheet;if(!s||s.kind==='show')return;
+  let n=0;const go=()=>{if(s.id&&!trades.some(t=>t.id===s.id)){if(n++<40)setTimeout(go,250);return}if(sheet)return;({form,sell,price})[s.kind]?.(s.id,s.v);if(s.kind==='imp')imp(s.v);if(sheet&&s.nid)sheet.nid=s.nid};go();
+}
+const hot=window.claude?.hot;hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
