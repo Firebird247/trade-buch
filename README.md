@@ -14,9 +14,8 @@ Aktienkäufe und -verkäufe festhalten, den Gewinn aufs Jahr hochrechnen und mit
 3. **Importdatei oder Sicherung laden** antippen und die Datei wählen.
 
 ## Sichern
-**Benchmark & Daten → Jetzt sichern** erstellt eine Datei mit allen Trades. Nach 30 Tagen ohne Sicherung erinnert die App daran.
+**Einstellungen → Jetzt sichern** erstellt eine Datei mit allen Trades. Nach 30 Tagen ohne Sicherung erinnert die App daran.
 
 ## Updates
 Neue Dateien hochladen und in `sw.js` die Zahl in `VERSION` hochzählen. Die Daten auf dem Handy bleiben erhalten.
 
-Schrift: Hanken Grotesk, SIL Open Font License (siehe `fonts/LICENSE.txt`).

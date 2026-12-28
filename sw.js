@@ -1,8 +1,8 @@
 // Trade-Buch, Offline-Cache. Bei jeder neuen Version die Zahl in VERSION hochzählen.
 // Andere Apps desselben GitHub-Kontos teilen sich die Adresse: nur eigene Caches (Präfix) löschen.
 const PREFIX = 'trade-buch-';
-const VERSION = PREFIX + 'v1';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './fonts/hanken-grotesk.woff2', './fonts/hanken-grotesk-ext.woff2', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
+const VERSION = PREFIX + 'v2';
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
