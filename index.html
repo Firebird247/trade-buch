@@ -519,10 +519,10 @@ function setDemo(on){
 
 /* ---- Trades ---- */
 function hero(){
-  const cs=trades.map(C).filter(c=>c.sold&&c.has),a=total(cs,R()),od=openDiv(),G=a.gain+od;
+  const cs=trades.map(C).filter(c=>c.sold&&c.has),a=total(cs,R()),od=openDiv(),G=a.gain+od,D=r2(trades.reduce((s,t)=>s+divSum(t),0)),K=r2(G-D);
   if(!a.n&&!od)return'';
   const m=Math.max(Math.abs(a.pa||0),set.bmRate/100,.0001),w=x=>Math.max(1,Math.abs(x)/m*100),d=a.gain-a.bm,n=a.n===1?'1 verkauften Trade':a.n+' verkauften Trades';
-  return `<section class="hero"><span class="cap">${G<0?'Verlust':'Gewinn'} insgesamt${od?'':' aus '+n}</span><span class="big ${cls(G)}">${sg(G,eur0)}</span>${od?`<p class="sum" style="margin:-8px 0 18px">${a.n?`${sg(a.gain,eur)} aus ${n}, `:''}${sg(od,eur)} Dividenden aus offenen Trades</p>`:''}
+  return `<section class="hero"><span class="cap">${G<0?'Verlust':'Gewinn'} insgesamt${D?'':' aus '+n}</span><span class="big ${cls(G)}">${sg(G,eur0)}</span>${D?`<p class="sum" style="margin:-8px 0 18px">${a.n?`${sg(K,eur)} Kurs${K<0?'verlust':'gewinn'} aus ${a.n===1?'1 Verkauf':a.n+' Verkäufen'}<br>`:''}${sg(D,eur)} Dividenden aus allen Trades</p>`:''}
   ${a.n?`<div class="race"><div class="r"><span class="t"><b>${od?'Verkaufte Trades':'Deine Trades'}</b><span>${pct(a.pa)} pro Jahr</span></span><span class="b ${a.pa<0?'neg':''}" style="width:${w(a.pa)}%"></span></div>
   <button data-tab="optionen" aria-label="Benchmark ändern"><span class="t"><u>${esc(set.bmName)}</u><span>${nf(set.bmRate,1,2)} % pro Jahr</span></span><span class="b bm" style="width:${w(set.bmRate/100)}%"></span></button></div>
   <p class="sum">Zum Benchmark-Zins hätte ${od?'das Geld aus den verkauften Trades':'dasselbe Geld'} in derselben Zeit ${eur0(a.bm)} gebracht. Du liegst${od?' damit':''} <b>${eur0(Math.abs(d))} ${d<0?'darunter':'darüber'}</b>.</p>`:''}</section>`;
@@ -612,7 +612,7 @@ function vStats(){
   if(ev.length){
     const g=ev.reduce((n,e)=>n+e.v,0),Y={};
     ev.forEach(e=>{(Y[e.date.slice(0,4)]??={g:0,c:[]}).g+=e.v});s.forEach(x=>Y[x.t.sellDate.slice(0,4)].c.push(x.c));
-    h=`<h2 class="sec">Überblick</h2><div class="kp"><div><b class="${cls(g)}">${sg(g,eur0)}</b><span>Gewinn insgesamt${od?', mit Dividenden aus offenen Trades':''}</span></div>${top}</div>
+    h=`<h2 class="sec">Überblick</h2><div class="kp"><div><b class="${cls(g)}">${sg(g,eur0)}</b><span>Gewinn insgesamt${trades.some(divSum)?', mit allen Dividenden':''}</span></div>${top}</div>
     <h2 class="sec">Gewinn gegen Benchmark</h2><div class="box"><div class="lg"><span><i></i>Deine Trades</span><span><i class="w"></i>${esc(set.bmName)}</span></div><svg id="ch" role="img" aria-label="Aufsummierter Gewinn deiner Trades im Vergleich zum Benchmark"></svg><p id="chT" class="mute" aria-live="polite"></p>${od?'<p class="mute small">Der Benchmark zählt nur verkaufte Trades, deine Linie auch Dividenden aus offenen.</p>':''}</div>
     <h2 class="sec">Gewinn pro Monat</h2><div class="box">${months(ev)}</div>
     ${mid}
