@@ -255,6 +255,16 @@ function calc(t,set){
   o.more=o.gain-o.bm;o.beats=o.pa>set.rate;
   return o;
 }
+/* Wann kam welches Geld? Kursgewinn am Verkaufstag, Dividenden am Zahltag, auch bei offenen Trades.
+   Ohne Zahltag zählt der Verkaufstag, sonst der Kauftag. Die Summe ist der Gesamtgewinn, nichts zählt doppelt */
+function events(ts,set){
+  const l=[];
+  for(const t of ts){const c=calc(t,set);
+    if(c.has)l.push({date:t.sellDate,v:c.gain-c.div,bm:c.bm,sale:1});
+    for(const d of t.divs||[])l.push({date:d.date||(c.has?t.sellDate:t.buyDate),v:d.amount,bm:0,pay:d.id});
+  }
+  return l.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+}
 /* Benchmark-Ertrag einer offenen Position vom Kauf bis zu einem Tag */
 const bmUntil=(t,day,set)=>t.buyTotal*bmYield(set.rate,Math.max(0,dn(day)-dn(t.buyDate)),set.method);
 /* Gesamtrendite pro Jahr, gewichtet nach Kapital und Haltedauer */
@@ -509,13 +519,13 @@ function setDemo(on){
 
 /* ---- Trades ---- */
 function hero(){
-  const cs=trades.map(C).filter(c=>c.sold&&c.has),a=total(cs,R());
-  if(!a.n)return'';
-  const m=Math.max(Math.abs(a.pa),set.bmRate/100,.0001),w=x=>Math.max(1,Math.abs(x)/m*100),d=a.gain-a.bm,od=openDiv();
-  return `<section class="hero"><span class="cap">${a.gain<0?'Verlust':'Gewinn'} insgesamt aus ${a.n===1?'1 verkauften Trade':a.n+' verkauften Trades'}</span><span class="big ${cls(a.gain)}">${sg(a.gain,eur0)}</span>
-  <div class="race"><div class="r"><span class="t"><b>Deine Trades</b><span>${pct(a.pa)} pro Jahr</span></span><span class="b ${a.pa<0?'neg':''}" style="width:${w(a.pa)}%"></span></div>
+  const cs=trades.map(C).filter(c=>c.sold&&c.has),a=total(cs,R()),od=openDiv(),G=a.gain+od;
+  if(!a.n&&!od)return'';
+  const m=Math.max(Math.abs(a.pa||0),set.bmRate/100,.0001),w=x=>Math.max(1,Math.abs(x)/m*100),d=a.gain-a.bm,n=a.n===1?'1 verkauften Trade':a.n+' verkauften Trades';
+  return `<section class="hero"><span class="cap">${G<0?'Verlust':'Gewinn'} insgesamt${od?'':' aus '+n}</span><span class="big ${cls(G)}">${sg(G,eur0)}</span>${od?`<p class="sum" style="margin:-8px 0 18px">${a.n?`${sg(a.gain,eur)} aus ${n}, `:''}${sg(od,eur)} Dividenden aus offenen Trades</p>`:''}
+  ${a.n?`<div class="race"><div class="r"><span class="t"><b>${od?'Verkaufte Trades':'Deine Trades'}</b><span>${pct(a.pa)} pro Jahr</span></span><span class="b ${a.pa<0?'neg':''}" style="width:${w(a.pa)}%"></span></div>
   <button data-tab="optionen" aria-label="Benchmark ändern"><span class="t"><u>${esc(set.bmName)}</u><span>${nf(set.bmRate,1,2)} % pro Jahr</span></span><span class="b bm" style="width:${w(set.bmRate/100)}%"></span></button></div>
-  <p class="sum">Zum Benchmark-Zins hätte dasselbe Geld in derselben Zeit ${eur0(a.bm)} gebracht. Du liegst <b>${eur0(Math.abs(d))} ${d<0?'darunter':'darüber'}</b>.${od?` Dazu kommen ${eur0(od)} Dividenden aus offenen Trades.`:''}</p></section>`;
+  <p class="sum">Zum Benchmark-Zins hätte ${od?'das Geld aus den verkauften Trades':'dasselbe Geld'} in derselben Zeit ${eur0(a.bm)} gebracht. Du liegst${od?' damit':''} <b>${eur0(Math.abs(d))} ${d<0?'darunter':'darüber'}</b>.</p>`:''}</section>`;
 }
 const openDiv=()=>trades.reduce((s,t)=>s+(t.sellDate?0:divSum(t)),0);
 /* feste Skala: 0 % in der Mitte, links und rechts bis 50 % pro Jahr */
@@ -539,7 +549,7 @@ function help(){
 function list(){
   const s=q.trim().toLowerCase();
   let l=trades.map(t=>({t,c:C(t)})).filter(({t,c})=>(flt==='alle'||(flt==='offen')!==c.sold)&&(!s||(t.name+' '+(t.note||'')).toLowerCase().includes(s)));
-  const v={date:x=>x.c.sold?x.t.sellDate:'9'+x.t.buyDate,pa:x=>x.c.has?x.c.pa:-1e99,gain:x=>x.c.has?x.c.gain:-1e99}[sort];
+  const v={date:x=>x.c.sold?x.t.sellDate:'9'+x.t.buyDate,pa:x=>x.c.has?x.c.pa:-1e99,gain:x=>x.c.has?x.c.gain:x.c.div||-1e99}[sort];
   l.sort(sort==='name'?(a,b)=>a.t.name.localeCompare(b.t.name,'de'):(a,b)=>{const x=v(a),y=v(b);return x<y?1:x>y?-1:0});
   if(!l.length)return`<p class="mute" style="padding:20px 0">Hier passt kein Trade zu Suche und Filter.</p>`;
   return `<button class="key" data-help><span>Leiste: −50 % bis +50 % pro Jahr</span><b>Erklärung</b></button>`+l.map(({t,c})=>`<button class="trade" data-open="${esc(t.id)}"><span class="top"><span class="n">${esc(t.name)}</span>${c.has?`<span class="pa ${cls(c.pa)}">${pct(c.pa)} <small>p. a.</small></span>`:'<span class="mute small">offen</span>'}</span>
@@ -559,14 +569,14 @@ function stocks(){
   const m=new Map();for(const t of trades){const k=stockKey(t.name);m.has(k)?m.get(k).push(t):m.set(k,[t])}
   return[...m].map(([key,ts])=>{
     ts.sort((a,b)=>a.buyDate<b.buyDate?1:-1);const cs=ts.map(C),sold=cs.filter(c=>c.has),open=ts.filter(t=>!t.sellDate);
-    return{key,ts,name:ts[0].name,a:total(sold,R()),sold,open,div:r2(cs.reduce((s,c)=>s+c.div,0))};
+    return{key,ts,name:ts[0].name,a:total(sold,R()),sold,open,div:r2(cs.reduce((s,c)=>s+c.div,0)),gain:r2(cs.reduce((s,c)=>s+(c.has?c.gain:c.div),0))};
   });
 }
 function vStocks(){
   if(!trades.length)return'<section class="empty"><h2>Noch keine Aktien</h2><p>Hier siehst du später alle Käufe und Verkäufe einer Aktie zusammen.</p><button class="btn p" data-new>Trade eintragen</button></section>';
-  const l=stocks().sort((a,b)=>!!b.a.n-!!a.a.n||(a.a.n?b.a.gain-a.a.gain:a.name.localeCompare(b.name,'de')));
-  return `<p class="mute" style="margin-bottom:12px">Alle Trades einer Aktie zusammen, der größte Gewinn steht oben.</p>`+l.map(s=>`<button class="trade" data-stock="${esc(s.key)}"><span class="top"><span class="n">${esc(s.name)}</span>${s.a.n?`<span class="pa ${cls(s.a.gain)}">${sg(s.a.gain,eur0)}</span>`:'<span class="mute small">offen</span>'}</span>
-  <span class="bot"><span>${[s.a.n?s.a.n+' verkauft':'',s.open.length?s.open.length+' offen':''].filter(Boolean).join(', ')}</span>${s.a.n?`<span><b>${pct(s.a.pa)}</b> p. a.</span>`:`<span>Einsatz <b>${eur0(s.open.reduce((n,t)=>n+t.buyTotal,0))}</b></span>`}</span>${s.div?`<span class="bot"><span>Dividenden</span><b>${sg(s.div,eur0)}</b></span>`:''}</button>`).join('');
+  const l=stocks().sort((a,b)=>!!(b.a.n||b.div)-!!(a.a.n||a.div)||(a.a.n||a.div?b.gain-a.gain:a.name.localeCompare(b.name,'de')));
+  return `<p class="mute" style="margin-bottom:12px">Alle Trades einer Aktie zusammen, der größte Gewinn steht oben.</p>`+l.map(s=>`<button class="trade" data-stock="${esc(s.key)}"><span class="top"><span class="n">${esc(s.name)}</span>${s.a.n||s.div?`<span class="pa ${cls(s.gain)}">${sg(s.gain,eur0)}</span>`:'<span class="mute small">offen</span>'}</span>
+  <span class="bot"><span>${[s.a.n?s.a.n+' verkauft':'',s.open.length?s.open.length+' offen':''].filter(Boolean).join(', ')}</span>${s.a.n?`<span><b>${pct(s.a.pa)}</b> p. a.</span>`:`<span>Einsatz <b>${eur0(s.open.reduce((n,t)=>n+t.buyTotal,0))}</b></span>`}</span>${s.div?`<span class="bot"><span>davon Dividenden</span><b>${sg(s.div,eur0)}</b></span>`:''}</button>`).join('');
 }
 const per=(a,q)=>nf(a/q,2,4)+'\u00a0€ pro Stück';
 const payRow=(d,q,o)=>`<button data-dv="${esc(o+':'+d.id)}"><span>${d.date?dt(d.date):'Ohne Datum'}<br><span class="mute small">${per(d.amount,q)}, ${nf(q,0,6)} Stück</span></span><b class="up">${sg(d.amount,eur)}</b></button>`;
@@ -574,8 +584,8 @@ function showStock(key){
   const s=stocks().find(x=>x.key===key);if(!s)return false;ret=null;
   const r=(a,b,k='')=>`<div><span class="mute">${a}</span><b class="${k}">${b}</b></div>`,lots=new Map(),od=r2(s.open.reduce((n,t)=>n+divSum(t),0)),ps=payments(s.ts);
   for(const t of s.ts){const k=t.lot||t.id;lots.has(k)?lots.get(k).push(t):lots.set(k,[t])}
-  open('stock',key,s.name,(s.a.n?`<span class="det ${cls(s.a.gain)}">${sg(s.a.gain,eur0)}</span><p class="mute" style="margin-bottom:16px">${s.a.gain<0?'Verlust':'Gewinn'} aus ${s.a.n===1?'1 verkauften Trade':s.a.n+' verkauften Trades'}</p>`:'<p class="mute" style="margin-bottom:16px">Noch nichts verkauft.</p>')+
-  `<div class="rows">${s.a.n?r('Rendite pro Jahr',pct(s.a.pa),cls(s.a.pa))+r(`Benchmark, ${nf(set.bmRate,1,2)} % in derselben Zeit`,eur(s.a.bm)):''}${s.open.length?r('Noch offen',`${nf(s.open.reduce((n,t)=>n+t.qty,0),0,6)} Stück`)+r('Einsatz offen',eur(s.open.reduce((n,t)=>n+t.buyTotal,0)))+r('Benchmark bis heute',sg(s.open.reduce((n,t)=>n+bmNow(t),0),eur)):''}${s.div?r('Dividenden insgesamt',eur(s.div)):''}${od&&s.a.n?r('davon aus offenen Trades',eur(od)):''}</div>
+  open('stock',key,s.name,(s.a.n||s.div?`<span class="det ${cls(s.gain)}">${sg(s.gain,eur0)}</span><p class="mute" style="margin-bottom:16px">${s.gain<0?'Verlust':'Gewinn'}${s.a.n?` aus ${s.a.n===1?'1 verkauften Trade':s.a.n+' verkauften Trades'}`:''}${od?`${s.a.n?' und':' aus'} Dividenden offener Trades`:''}</p>`:'<p class="mute" style="margin-bottom:16px">Noch nichts verkauft.</p>')+
+  `<div class="rows">${s.a.n?r(od?'Rendite pro Jahr, verkaufte Trades':'Rendite pro Jahr',pct(s.a.pa),cls(s.a.pa))+r(`Benchmark, ${nf(set.bmRate,1,2)} % in derselben Zeit`,eur(s.a.bm)):''}${s.open.length?r('Noch offen',`${nf(s.open.reduce((n,t)=>n+t.qty,0),0,6)} Stück`)+r('Einsatz offen',eur(s.open.reduce((n,t)=>n+t.buyTotal,0)))+r('Benchmark bis heute',sg(s.open.reduce((n,t)=>n+bmNow(t),0),eur)):''}${s.div?r('Dividenden insgesamt',eur(s.div)):''}${od&&s.a.n?r('davon aus offenen Trades',eur(od)):''}</div>
   ${s.open.length?`<button class="btn p" data-trial="${esc('s:'+encodeURIComponent(key))}">Testverkauf durchrechnen</button>`:''}
   <h3 class="sec">Käufe und Verkäufe</h3>${[...lots.values()].map(l=>{const q=l.reduce((n,t)=>n+t.qty,0),b=l.reduce((n,t)=>n+t.buyTotal,0);l.sort((x,y)=>(x.sellDate||'9')<(y.sellDate||'9')?-1:1);
     return`<div class="rows" style="margin-bottom:10px"><div class="lh"><span>Kauf ${dt(l[0].buyDate)}</span><span>${nf(q,0,6)} Stück, ${eur0(b)}</span></div>${l.map(t=>{const c=C(t);return`<button data-open="${esc(t.id)}"><span>${c.sold?'Verkauft '+dt(t.sellDate):'Noch offen'}<br><span class="mute small">${nf(t.qty,0,6)} Stück${c.has?`, ${tage(c.days)}, ${pct(c.pa)} p. a.`:''}</span></span><b class="${c.has?cls(c.gain):'mute'}">${c.has?sg(c.gain,eur):'offen'}</b></button>`}).join('')}</div>`}).join('')}
@@ -589,42 +599,49 @@ const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','Sept
 function vStats(){
   const all=trades.map(t=>({t,c:C(t)})),s=all.filter(x=>x.c.sold&&x.c.has),o=all.filter(x=>!x.c.sold);
   if(!all.length)return'<section class="empty"><h2>Noch nichts auszuwerten</h2><p>Sobald du Trades eingetragen hast, stehen hier Trefferquote, Verlauf und Jahresvergleich.</p><button class="btn p" data-new>Trade eintragen</button></section>';
-  let h='';
+  let h='',top='',mid='',end='';
+  const ev=events(trades,R()),od=openDiv();
   if(s.length){
-    const a=total(s.map(x=>x.c),R()),win=s.filter(x=>x.c.gain>0).length,bt=s.filter(x=>x.c.beats).length,by={};
-    s.forEach(x=>(by[x.t.sellDate.slice(0,4)]??=[]).push(x.c));
+    const a=total(s.map(x=>x.c),R()),win=s.filter(x=>x.c.gain>0).length,bt=s.filter(x=>x.c.beats).length;
     const rk=[...s].sort((x,y)=>y.c.pa-x.c.pa),line=(n,x,g)=>`<button data-open="${esc(x.t.id)}"><span><span class="mute small">${n}</span><br>${esc(x.t.name)}</span><b class="${cls(x.c.pa)}">${g?sg(x.c.gain,eur0):pct(x.c.pa)}</b></button>`;
     const W=s.filter(x=>x.c.gain>0),V=s.filter(x=>x.c.gain<0),avg=(l,f)=>l.reduce((n,x)=>n+f(x.c),0)/l.length,row=(a,b,k='')=>`<div><span>${a}</span><b class="${k}">${b}</b></div>`,gk=[...s].sort((x,y)=>y.c.gain-x.c.gain),am=avg(s,c=>c.gain);
-    h+=`<h2 class="sec">Verkaufte Trades</h2><div class="kp"><div><b class="${cls(a.gain)}">${sg(a.gain,eur0)}</b><span>Gewinn insgesamt</span></div><div><b>${pct(a.pa)}</b><span>Rendite pro Jahr</span></div><div><b>${bt} von ${s.length}</b><span>besser als der Benchmark</span></div><div><b>${win} von ${s.length}</b><span>mit Gewinn verkauft</span></div></div>
-    <h2 class="sec">Gewinn gegen Benchmark</h2><div class="box"><div class="lg"><span><i></i>Deine Trades</span><span><i class="w"></i>${esc(set.bmName)}</span></div><svg id="ch" role="img" aria-label="Aufsummierter Gewinn deiner Trades im Vergleich zum Benchmark"></svg><p id="chT" class="mute" aria-live="polite"></p></div>
-    <h2 class="sec">Gewinn pro Monat</h2><div class="box">${months(s)}</div>
-    <h2 class="sec">Im Durchschnitt pro Trade</h2><div class="rows">${row('Ertrag',sg(am,eur),cls(am))}${W.length?row(W.length===1?'Gewinn, 1 Trade im Plus':`Gewinn, ${W.length} Trades im Plus`,sg(avg(W,c=>c.gain),eur),'up'):''}${V.length?row(V.length===1?'Verlust, 1 Trade im Minus':`Verlust, ${V.length} Trades im Minus`,sg(avg(V,c=>c.gain),eur),'dn'):''}${row('Traderendite ohne Hochrechnung',sg(avg(s,c=>c.r),pct))}${row('Haltedauer',tage(Math.round(avg(s,c=>c.days))))}${row('Einsatz',eur(avg(s,c=>c.cap)))}</div>
-    <h2 class="sec">Nach Verkaufsjahr</h2><div class="box tb"><table><thead><tr><th>Jahr</th><th>Gewinn</th><th>pro Jahr</th><th>ggü. Benchmark</th></tr></thead><tbody>${Object.keys(by).sort().reverse().map(y=>{const b=total(by[y],R()),d=b.gain-b.bm;return`<tr><td>${esc(y)}</td><td>${nf(b.gain)} €</td><td>${pct(b.pa)}</td><td class="${cls(d)}">${sg(d,n=>nf(n))} €</td></tr>`}).join('')}</tbody></table></div>
-    ${s.length>1?`<h2 class="sec">Beste und schwächste Trades</h2><div class="rows">${line('Höchste Rendite pro Jahr',rk[0])}${line('Niedrigste Rendite pro Jahr',rk[rk.length-1])}${gk[0].c.gain>0?line('Größter Gewinn',gk[0],1):''}${gk[gk.length-1].c.gain<0?line('Größter Verlust',gk[gk.length-1],1):''}</div>`:''}`;
+    top=`<div><b>${pct(a.pa)}</b><span>Rendite pro Jahr${od?', verkaufte Trades':''}</span></div><div><b>${bt} von ${s.length}</b><span>besser als der Benchmark</span></div><div><b>${win} von ${s.length}</b><span>mit Gewinn verkauft</span></div>`;
+    mid=`<h2 class="sec">Im Durchschnitt pro Trade</h2><div class="rows">${row('Ertrag',sg(am,eur),cls(am))}${W.length?row(W.length===1?'Gewinn, 1 Trade im Plus':`Gewinn, ${W.length} Trades im Plus`,sg(avg(W,c=>c.gain),eur),'up'):''}${V.length?row(V.length===1?'Verlust, 1 Trade im Minus':`Verlust, ${V.length} Trades im Minus`,sg(avg(V,c=>c.gain),eur),'dn'):''}${row('Traderendite ohne Hochrechnung',sg(avg(s,c=>c.r),pct))}${row('Haltedauer',tage(Math.round(avg(s,c=>c.days))))}${row('Einsatz',eur(avg(s,c=>c.cap)))}</div>`;
+    end=`${s.length>1?`<h2 class="sec">Beste und schwächste Trades</h2><div class="rows">${line('Höchste Rendite pro Jahr',rk[0])}${line('Niedrigste Rendite pro Jahr',rk[rk.length-1])}${gk[0].c.gain>0?line('Größter Gewinn',gk[0],1):''}${gk[gk.length-1].c.gain<0?line('Größter Verlust',gk[gk.length-1],1):''}</div>`:''}`;
+  }
+  if(ev.length){
+    const g=ev.reduce((n,e)=>n+e.v,0),Y={};
+    ev.forEach(e=>{(Y[e.date.slice(0,4)]??={g:0,c:[]}).g+=e.v});s.forEach(x=>Y[x.t.sellDate.slice(0,4)].c.push(x.c));
+    h=`<h2 class="sec">Überblick</h2><div class="kp"><div><b class="${cls(g)}">${sg(g,eur0)}</b><span>Gewinn insgesamt${od?', mit Dividenden aus offenen Trades':''}</span></div>${top}</div>
+    <h2 class="sec">Gewinn gegen Benchmark</h2><div class="box"><div class="lg"><span><i></i>Deine Trades</span><span><i class="w"></i>${esc(set.bmName)}</span></div><svg id="ch" role="img" aria-label="Aufsummierter Gewinn deiner Trades im Vergleich zum Benchmark"></svg><p id="chT" class="mute" aria-live="polite"></p>${od?'<p class="mute small">Der Benchmark zählt nur verkaufte Trades, deine Linie auch Dividenden aus offenen.</p>':''}</div>
+    <h2 class="sec">Gewinn pro Monat</h2><div class="box">${months(ev)}</div>
+    ${mid}
+    <h2 class="sec">Nach Jahr</h2><div class="box tb"><table><thead><tr><th>Jahr</th><th>Gewinn</th><th>pro Jahr</th><th>ggü. Benchmark</th></tr></thead><tbody>${Object.keys(Y).sort().reverse().map(y=>{const b=total(Y[y].c,R()),d=b.gain-b.bm;return`<tr><td>${esc(y)}</td><td>${nf(Y[y].g)} €</td><td>${b.n?pct(b.pa):'–'}</td>${b.n?`<td class="${cls(d)}">${sg(d,n=>nf(n))} €</td>`:'<td>–</td>'}</tr>`}).join('')}</tbody></table></div><p class="mute small" style="margin:8px 4px 0">Beim Gewinn zählt, wann das Geld kam. Rendite pro Jahr und Benchmark beziehen sich auf die Trades, die du in dem Jahr verkauft hast.</p>
+    ${end}`;
   }
   const ps=payments(trades);
   if(ps.length){
-    const y={};ps.forEach(d=>{const k=d.date.slice(0,4)||'Ohne Datum';y[k]=(y[k]||0)+d.amount});const od=openDiv();
+    const y={};ps.forEach(d=>{const k=d.date.slice(0,4)||'Ohne Datum';y[k]=(y[k]||0)+d.amount});
     h+=`<h2 class="sec">Dividenden</h2><div class="rows"><div><span>Insgesamt</span><b class="up">${sg(ps.reduce((n,d)=>n+d.amount,0),eur)}</b></div>${od?`<div><span>davon aus offenen Trades</span><b>${eur(od)}</b></div>`:''}${Object.keys(y).sort().reverse().map(k=>`<div><span>${esc(k)}</span><b>${eur(y[k])}</b></div>`).join('')}</div>`;
   }
   if(o.length)h+=`<h2 class="sec">Noch offen</h2><div class="rows"><div><span>Investiert in ${o.length===1?'1 Position':o.length+' Positionen'}</span><b>${eur0(o.reduce((n,x)=>n+x.c.cap,0))}</b></div><div><span>Benchmark-Ertrag bis heute, ${nf(set.bmRate,1,2)} %</span><b>${sg(o.reduce((n,x)=>n+bmNow(x.t),0),eur0)}</b></div></div>`;
   return h;
 }
-/* zwölf Monate bis heute; liegt der letzte Verkauf länger zurück, bis zu diesem */
-function months(s){
-  const mi=d=>+d.slice(0,4)*12+ +d.slice(5,7)-1,last=Math.max(...s.map(x=>mi(x.t.sellDate))),now=mi(today()),end=now-last>11?last:now;
-  mData=[...Array(12)].map((_,i)=>{const m=end-11+i,l=s.filter(x=>mi(x.t.sellDate)===m);return{m,n:l.length,g:l.reduce((a,x)=>a+x.c.gain,0)}});
+/* zwölf Monate bis heute; liegt der letzte Geldeingang länger zurück, bis zu diesem */
+function months(ev){
+  const mi=d=>+d.slice(0,4)*12+ +d.slice(5,7)-1,last=Math.max(...ev.map(e=>mi(e.date))),now=mi(today()),end=now-last>11?last:now;
+  mData=[...Array(12)].map((_,i)=>{const m=end-11+i,l=ev.filter(e=>mi(e.date)===m);return{m,n:l.filter(e=>e.sale).length,p:new Set(l.filter(e=>e.pay).map(e=>e.pay)).size,g:l.reduce((a,e)=>a+e.v,0)}});
   if(!mData.some(d=>d.m===mSel))mSel=last;
   const hi=Math.max(0,...mData.map(d=>d.g)),lo=Math.min(0,...mData.map(d=>d.g)),H=hi-lo||1,z=hi/H*100;
-  return `<div class="mon" style="--z:${z}%" role="group" aria-label="Gewinn der letzten zwölf Monate">${mData.map(d=>{const n=MON[d.m%12];return`<button data-mon="${d.m}" aria-pressed="${d.m===mSel}" aria-label="${esc(monText(d))}"><span class="c">${d.n&&d.g?`<i class="${d.g<0?'neg':''}" style="${d.g<0?`top:${z}%`:`bottom:${100-z}%`};height:max(2px,${Math.abs(d.g)/H*100}%)"></i>`:''}</span><span>${n[0]}</span></button>`}).join('')}</div><p id="monT" style="font-size:.9375rem;margin-top:6px;min-height:3em" aria-live="polite">${esc(monText(mData.find(d=>d.m===mSel)))}</p><p class="mute small">Es zählt der Monat des Verkaufs, Dividenden sind dabei.</p>`;
+  return `<div class="mon" style="--z:${z}%" role="group" aria-label="Gewinn der letzten zwölf Monate">${mData.map(d=>{const n=MON[d.m%12];return`<button data-mon="${d.m}" aria-pressed="${d.m===mSel}" aria-label="${esc(monText(d))}"><span class="c">${d.g?`<i class="${d.g<0?'neg':''}" style="${d.g<0?`top:${z}%`:`bottom:${100-z}%`};height:max(2px,${Math.abs(d.g)/H*100}%)"></i>`:''}</span><span>${n[0]}</span></button>`}).join('')}</div><p id="monT" style="font-size:.9375rem;margin-top:6px;min-height:3em" aria-live="polite">${esc(monText(mData.find(d=>d.m===mSel)))}</p><p class="mute small">Verkäufe zählen im Monat des Verkaufs, Dividenden im Monat der Zahlung.</p>`;
 }
-const monText=d=>`${MON[d.m%12]} ${Math.floor(d.m/12)}: ${d.n?`${sg(d.g,eur)} aus ${d.n===1?'1 Verkauf':d.n+' Verkäufen'}`:'nichts verkauft'}`;
+const monText=d=>`${MON[d.m%12]} ${Math.floor(d.m/12)}: ${d.n||d.p?`${sg(d.g,eur)} aus ${[d.n?d.n===1?'1 Verkauf':d.n+' Verkäufen':'',d.p?d.p===1?'1 Dividende':d.p+' Dividenden':''].filter(Boolean).join(' und ')}`:'keine Verkäufe oder Dividenden'}`;
 function draw(){
   const el=$('#ch');if(!el)return;
-  const W=el.clientWidth,H=240,s=trades.map(t=>({t,c:C(t)})).filter(x=>x.c.sold&&x.c.has).sort((a,b)=>a.t.sellDate<b.t.sellDate?-1:1);
+  const W=el.clientWidth,H=240,s=events(trades,R());
   if(!W||!s.length)return;
-  const x0=Math.min(...s.map(x=>dn(x.t.buyDate))),x1=dn(s[s.length-1].t.sellDate);let g=0,b=0;
-  pts=[];for(const x of s){g+=x.c.gain;b+=x.c.bm;const d=dn(x.t.sellDate),l=pts[pts.length-1];if(l&&l.d===d){l.g=g;l.b=b}else pts.push({d,g,b,s:x.t.sellDate})}
+  const x0=Math.min(...trades.filter(t=>t.sellDate||divSum(t)).map(t=>dn(t.buyDate))),x1=dn(s[s.length-1].date);let g=0,b=0;
+  pts=[];for(const x of s){g+=x.v;b+=x.bm;const d=dn(x.date),l=pts[pts.length-1];if(l&&l.d===d){l.g=g;l.b=b}else pts.push({d,g,b,s:x.date})}
   let hi=Math.max(0,...pts.flatMap(p=>[p.g,p.b])),lo=Math.min(0,...pts.flatMap(p=>[p.g,p.b]));if(hi===lo)hi=1;
   const raw=(hi-lo)/3,e=10**Math.floor(Math.log10(raw)),st=[1,2,5,10].map(k=>k*e).find(k=>k>=raw);hi=Math.ceil(hi/st)*st;lo=Math.floor(lo/st)*st;
   const L=58,X=d=>L+(d-x0)/Math.max(1,x1-x0)*(W-L-8),Y=v=>10+(hi-v)/(hi-lo)*(H-40);
