@@ -175,6 +175,10 @@ th:first-child,td:first-child{text-align:left}
 .f [aria-invalid=true]{border-color:var(--neg)}
 .f small{display:block;font-size:.8125rem;color:var(--mute);margin:5px 4px 0}
 ::file-selector-button{border:0;border-radius:8px;background:var(--fill);color:var(--g);font:inherit;font-size:.9375rem;font-weight:600;padding:4px 10px;margin-right:10px}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:56px;background:var(--card);border-radius:13px;padding:8px 12px;margin-bottom:6px}.sw small{display:block;font-size:.8125rem;color:var(--mute)}
+.sw input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;margin:0;border-radius:16px;background:var(--mute);position:relative;transition:background .2s}
+.sw input::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.25);transition:transform .3s var(--ease)}
+.sw input:checked{background:var(--btn)}.sw input:checked::after{transform:translateX(20px)}
 .err{color:var(--negT);font-weight:600;font-size:.9375rem;min-height:26px}
 .live{background:var(--card);border-radius:18px;padding:14px 16px;margin:4px 0 8px}
 .live b{font-weight:600}
@@ -326,7 +330,7 @@ function readBackup(text,today){
     const e=!t.id||ids.has(t.id)?'Kennung fehlt oder ist doppelt':check(t,today);
     if(e)bad.push(`Eintrag ${i+1}: ${e}`);else{ids.add(t.id);ok.push(t)}
   });
-  const g=o.settings,set=g&&N(g.bmRate)!=null&&g.bmRate>-100&&g.bmRate<=1000?{bmName:String(g.bmName||'Benchmark').slice(0,60),bmRate:g.bmRate,method:g.method==='compound'?'compound':'linear'}:null;
+  const g=o.settings,set=g&&N(g.bmRate)!=null&&g.bmRate>-100&&g.bmRate<=1000?{bmName:String(g.bmName||'Benchmark').slice(0,60),bmRate:g.bmRate,method:g.method==='compound'?'compound':'linear',...(N(g.taxRate)!=null&&g.taxRate>=0&&g.taxRate<100?{taxRate:g.taxRate}:{})}:null;
   return{ok,bad,set,date:D(o.exported)};
 }
 function check(t,today){
@@ -368,15 +372,20 @@ function splitSale(t,qty,sale,newId){
   for(const d of t.divs||[]){const x=d.date&&d.date>sale.sellDate?0:cut(d.amount),y=r2(d.amount-x);if(x>0)a.push({...d,amount:x});if(y>0)b.push({...d,amount:y})}
   return{sold:{...t,...sale,id:newId,lot,qty,buyTotal:cut(t.buyTotal),divs:a},rest:{...t,lot,qty:+(t.qty-qty).toFixed(8),buyTotal:r2(t.buyTotal-cut(t.buyTotal)),divs:b}};
 }
-/* Gedachter Verkauf von qty Stück für zusammen sum €, älteste Käufe zuerst. Ändert nichts */
-function trialSale(ts,qty,sum,day,set){
-  const l=ts.filter(t=>!t.sellDate).sort((a,b)=>a.buyDate<b.buyDate?-1:1),cs=[];let q=qty,left=sum;
-  for(const t of l){
-    if(q<=1e-9)break;const n=Math.min(q,t.qty),v=q-n<=1e-9?left:r2(sum*n/qty),sale={sellDate:day,sellTotal:v};
-    cs.push(calc(n<t.qty?splitSale(t,n,sale,'test').sold:{...t,...sale},set));q-=n;left=r2(left-v);
-  }
-  const a=total(cs,set),S=k=>cs.reduce((s,c)=>s+c[k],0),cap=S('cap'),div=S('div');
-  return{...a,cap,div,r:a.gain/cap,more:a.gain-a.bm,days:[Math.min(...cs.map(c=>c.days)),Math.max(...cs.map(c=>c.days))],even:Math.max(0,cap-div),need:Math.max(0,cap+a.bm-div)};
+/* Gedachter Verkauf von qty Stück für zusammen sum €, älteste Käufe zuerst. Ändert nichts.
+   fee = Ordergebühren, tax = Steuersatz als Anteil (0 = ohne). Steuer nur auf den Kursgewinn nach Gebühren:
+   eingetragene Dividenden sind schon versteuert, Verluste und Gewinne der Käufe werden verrechnet.
+   Mit Steuer wird auch der Benchmark-Ertrag versteuert, sonst wäre der Vergleich schief. */
+function trialSale(ts,qty,sum,day,set,{fee=0,tax=0}={}){
+  const l=ts.filter(t=>!t.sellDate).sort((a,b)=>a.buyDate<b.buyDate?-1:1);
+  const run=money=>{const cs=[];let q=qty,left=money;
+    for(const t of l){
+      if(q<=1e-9)break;const n=Math.min(q,t.qty),v=q-n<=1e-9?left:r2(money*n/qty),sale={sellDate:day,sellTotal:v};
+      cs.push(calc(n<t.qty?splitSale(t,n,sale,'test').sold:{...t,...sale},set));q-=n;left=r2(left-v);
+    }return cs};
+  const S=(cs,k)=>cs.reduce((s,c)=>s+c[k],0),cap=S(run(sum),'cap'),price=r2(sum-cap),due=Math.max(0,r2((price-fee)*tax)),net=r2(sum-fee-due);
+  const cs=run(net),a=total(cs,set),div=S(cs,'div'),bm=a.bm*(a.bm>0?1-tax:1),d=cs.map(c=>c.days),G=bm-div;
+  return{...a,bm,cap,div,price,fee,due,net,r:a.gain/cap,more:a.gain-bm,days:[Math.min(...d),Math.max(...d)],even:Math.max(0,cap+fee-div),need:Math.max(0,cap+fee+(G>0?G/(1-tax):G))};
 }
 /* Gleiche Aktie trotz kleiner Unterschiede: Groß/klein, Punkte, Rechtsform am Ende */
 function stockKey(n){
@@ -421,7 +430,7 @@ const dt=s=>s?`${+s.slice(8,10)}.${+s.slice(5,7)}.${s.slice(0,4)}`:'';
 const tage=n=>n===1?'1 Tag':nf(n)+' Tage';
 const cls=n=>n<0?'dn':'up';
 const inp=n=>n==null||n===''?'':String(n).replace('.',',');
-const DEF={bmName:'Festverzinsliche Anleihe',bmRate:3,method:'linear'};
+const DEF={bmName:'Festverzinsliche Anleihe',bmRate:3,method:'linear',taxRate:26.375};
 const DEMO=[
 ['Beispiel Maschinenbau',40,'2025-01-14',4505.9,'2025-09-22',5238.1,[['2025-05-19',62]],'Volle Auftragsbücher, nach den Quartalszahlen gekauft.'],
 ['Beispiel Software',15,'2025-03-03',3729.9,'2025-05-12',3462.6,[],'Zu früh gekauft, die Prognose wurde gesenkt.'],
@@ -634,6 +643,8 @@ function vOpt(){
   <form id="bmF"><label class="f"><span>Bezeichnung</span><input id="bmName" maxlength="60" value="${esc(set.bmName)}"></label><label class="f"><span>Zins pro Jahr in %</span><input id="bmRate" inputmode="decimal" autocomplete="off" value="${esc(inp(set.bmRate))}"></label><p class="err" id="bmE" role="alert"></p><button class="btn p" style="margin-top:0">Benchmark speichern</button></form>
   <h2 class="sec">Hochrechnung auf ein Jahr</h2><div class="seg" role="group" aria-label="Hochrechnung"><button data-m="linear" aria-pressed="${set.method==='linear'}">Einfach</button><button data-m="compound" aria-pressed="${set.method==='compound'}">Mit Zinseszins</button></div>
   <p class="mute" style="margin-top:10px">${set.method==='linear'?'Rendite × 365 ÷ Haltetage. 5 % in 73 Tagen ergeben 25 % pro Jahr.':'(1 + Rendite) hoch (365 ÷ Haltetage) − 1. 5 % in 73 Tagen ergeben 27,6 % pro Jahr, weil der Gewinn gedanklich wieder angelegt wird.'} Der Benchmark wird genauso gerechnet, ohne Steuern.</p>
+  <h2 class="sec">Steuer im Testverkauf</h2><form id="txF"><label class="f"><span>Kapitalertragsteuer in %</span><input id="taxRate" inputmode="decimal" autocomplete="off" value="${esc(inp(set.taxRate))}"><small>26,375 % sind 25 % plus Solidaritätszuschlag, ohne Kirchensteuer. Mit Kirchensteuer sind es 27,82 % in Bayern und Baden-Württemberg, sonst 27,99 %.</small></label><p class="err" id="txE" role="alert"></p><button class="btn p" style="margin-top:0">Steuersatz speichern</button></form>
+  <p class="mute" style="margin-top:10px">Gilt nur für den Testverkauf. Deine eingetragenen Trades bleiben, wie sie sind.</p>
   <h2 class="sec">Daten</h2>${LOCAL&&!demo?`${trades.length?'<button class="btn" data-backup>Jetzt sichern</button>':''}<button class="btn" data-file>Importdatei oder Sicherung laden</button>`:''}${demo?'':'<button class="btn" data-imp>Aus Excel übernehmen</button>'}${trades.length?'<button class="btn" id="csv">Alle Trades für Excel kopieren</button>':''}${demo?'':'<button class="btn" data-demo="1">Beispieldaten ansehen</button>'}
   <p class="mute" style="margin-top:12px">${LOCAL?`Deine Trades liegen nur auf diesem Gerät und werden nirgendwohin übertragen. Wenn du die App oder die Browserdaten löschst, sind sie weg. ${meta.backup?'Letzte Sicherung: '+dt(meta.backup)+'.':'Es gibt noch keine Sicherung.'}`:'Deine Trades liegen privat in deinem Claude-Konto und sind auf Handy und Computer gleich.'}</p>`;
 }
@@ -661,7 +672,7 @@ function previewFile(r){
 }
 function takeFile(how){
   const old=[trades,set,meta],r=pend,all=how==='all';
-  try{save(all?r.ok:[...trades.map(t=>r.m.upd.find(x=>x.id===t.id)||t),...r.m.neu],all&&r.set?r.set:set,{...meta,since:meta.since||today()})}catch(e){$('#fE').textContent='Speichern hat nicht geklappt. Bitte noch einmal versuchen.';return}
+  try{save(all?r.ok:[...trades.map(t=>r.m.upd.find(x=>x.id===t.id)||t),...r.m.neu],all&&r.set?{...set,...r.set}:set,{...meta,since:meta.since||today()})}catch(e){$('#fE').textContent='Speichern hat nicht geklappt. Bitte noch einmal versuchen.';return}
   close();tab='trades';render();scrollTo(0,0);
   toast(all?`${r.ok.length===1?'1 Trade':r.ok.length+' Trades'} übernommen`:'Trades ergänzt',old[0].length?()=>{try{save(...old);render()}catch(e){fail()}}:null);
 }
@@ -680,7 +691,7 @@ const buzz=()=>{try{navigator.vibrate?.(12)}catch(e){}};
 const onScroll=()=>$('#top').classList.toggle('scrolled',scrollY>34);addEventListener('scroll',onScroll,{passive:true});
 function render(){
   /* Eingaben im Bild behalten: Suche mit Cursor, ungespeicherter Benchmark */
-  const a=document.activeElement,same=shown===tab,foc=same&&['q','bmName','bmRate'].includes(a?.id)?[a.id,a.selectionStart]:null,hold=same?['bmName','bmRate'].map(i=>document.getElementById(i)).filter(e=>e&&e.value!==e.defaultValue).map(e=>[e.id,e.value]):[];
+  const a=document.activeElement,same=shown===tab,foc=same&&['q','bmName','bmRate','taxRate'].includes(a?.id)?[a.id,a.selectionStart]:null,hold=same?['bmName','bmRate','taxRate'].map(i=>document.getElementById(i)).filter(e=>e&&e.value!==e.defaultValue).map(e=>[e.id,e.value]):[];
   document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   const T=TITLE[tab],M=$('#main');$('#ttl').textContent=T;M.classList.toggle('enter',shown!==tab);
   M.innerHTML=`<h1 class="lt">${T}</h1>`+(demo?'<div class="note"><span>Beispieldaten, nichts davon wird gespeichert</span><button data-demo="">Beenden</button></div>':state==='off'?`<div class="note"><span>Der Speicher ist nicht erreichbar. ${LOCAL?'Bitte erlaube dem Browser, Websitedaten zu speichern, und öffne die App neu.':'Bitte melde dich bei Claude an und öffne die App neu.'}</span></div>`:LOCAL&&trades.length&&backupAge()>=30?`<div class="note"><span>${meta.backup?'Letzte Sicherung vor '+tage(backupAge()):'Noch keine Sicherung gemacht'}</span><button data-backup>Jetzt sichern</button></div>`:'')+({trades:vTrades,aktien:vStocks,auswertung:vStats,optionen:vOpt})[tab]();
@@ -795,9 +806,11 @@ function div(id,v){
   open('div',id,o?'Dividende ändern':'Dividende',`<form id="df" novalidate><p class="mute" style="margin-bottom:12px">${esc(x.name)}</p><div class="g2">${F('fDD','Datum der Zahlung',o?o.date:today(),`type="date" max="${today()}"`)}${F('fDA','Betrag in €',inp(o?.amount),undefined,'Was auf dem Konto landet')}</div><div class="live" id="live" hidden></div>${END}<button class="btn p" style="margin-top:0">Speichern</button>${o?`<button type="button" class="btn d" data-ddel="${esc(o.id)}">Dividende löschen</button>`:''}</form>`);
   sheet.from=['show','stock'].includes(f?.kind)?{kind:f.kind,id:f.id}:null;fill(v);live();
 }
+/* zuletzt benutzte Angaben, bis die App geschlossen wird */
+let tFee='',tTax=true;
 function trial(id,v){
   const x=anchor(id),f=sheet;if(!x)return;const o=trialOpen(x),q=o.reduce((n,t)=>n+t.qty,0);if(!q)return;
-  open('trial',id,'Testverkauf',`<form id="xf" novalidate><p class="mute" style="margin-bottom:12px">${esc(x.name)}: Was wäre, wenn du heute verkaufst? Hier wird nichts gespeichert.</p><div class="g2">${F('fQ','Stück',inp(+q.toFixed(8)),undefined,`Du hältst ${nf(q,0,6)}.`)}${F('fST','Gesamtwert in €','',undefined,'Was nach Gebühren ankäme')}</div>${END}<div id="xr" aria-live="polite"></div></form>`,f?.kind==='show'||f?.kind==='stock'?'Zurück':'Schließen');
+  open('trial',id,'Testverkauf',`<form id="xf" novalidate><p class="mute" style="margin-bottom:12px">${esc(x.name)}: Was wäre, wenn du heute verkaufst? Hier wird nichts gespeichert.</p><div class="g2">${F('fQ','Stück',inp(+q.toFixed(8)),undefined,`Du hältst ${nf(q,0,6)}.`)}${F('fST','Gesamtwert in €','',undefined,'Wie in deiner Depot-App')}</div>${F('fOF','Ordergebühren in €',tFee,'inputmode="decimal" placeholder="0"')}<label class="sw"><span>Kapitalertragsteuer abziehen<small>${nf(set.taxRate,0,3)} %, änderbar in den Einstellungen</small></span><input type="checkbox" role="switch" id="fTX" ${tTax?'checked':''}></label>${END}<div id="xr" aria-live="polite"></div></form>`,f?.kind==='show'||f?.kind==='stock'?'Zurück':'Schließen');
   sheet.from=['show','stock'].includes(f?.kind)?{kind:f.kind,id:f.id}:null;fill(v);showTrial();
 }
 const trialOpen=x=>x.A.id?trades.filter(t=>t.id===x.A.id&&!t.sellDate):stocks().find(s=>s.key===x.A.key).open;
@@ -806,11 +819,14 @@ function showTrial(){
   const o=trialOpen(x),h=o.reduce((n,t)=>n+t.qty,0),r=(a,b,k='')=>`<div><span class="mute">${a}</span><b class="${k}">${b}</b></div>`;
   if(!(q>0)||q>h+1e-9){E.textContent=val('fQ')?`Stück muss zwischen 0 und ${nf(h,0,6)} liegen`:'';return}
   if(val('fST')&&!(sum>=0)){E.textContent='Gesamtwert ist nicht lesbar';return}
-  const c=trialSale(o,q,sum??0,today(),R());if(!(c.cap>0)){E.textContent='Die Stückzahl ist zu klein zum Rechnen';return}
-  const edge=r('Ohne Verlust ab',eur(c.even))+r(`Besser als ${nf(set.bmRate,1,2)} % Benchmark ab`,eur(c.need));
+  tFee=val('fOF');tTax=$('#fTX').checked;const fee=tFee?num(tFee):0,rate=set.taxRate;
+  if(!(fee>=0)){E.textContent='Ordergebühren sind nicht lesbar';return}
+  const c=trialSale(o,q,sum??0,today(),R(),{fee,tax:tTax?rate/100:0});if(!(c.cap>0)){E.textContent='Die Stückzahl ist zu klein zum Rechnen';return}
+  const edge=r('Ohne Verlust ab Gesamtwert',eur(c.even))+r(`Besser als ${nf(set.bmRate,1,2)} % Benchmark ab`,eur(c.need)),off=[fee?'Gebühren':'',tTax?'Steuer':''].filter(Boolean).join(' und ');
   if(sum==null){X.innerHTML=`<div class="rows">${edge}</div>`;return}
-  X.innerHTML=`<span class="det ${cls(c.gain)}">${sg(c.gain,eur0)}</span><p class="mute">${c.gain<0?'Verlust':'Gewinn'}, wenn du heute verkaufst</p><p style="margin:10px 0 16px;font-size:17px">${verdict(c)}</p>${c.days[1]<30?`<p class="note">Nur ${tage(c.days[1])} gehalten. Auf ein Jahr hochgerechnet wirkt das Ergebnis extremer, als es ist.</p>`:''}
-  <div class="rows">${r('Rendite pro Jahr',pct(c.pa),cls(c.pa))}${r('Traderendite',sg(c.r,pct),cls(c.r))}${c.div?r('darin Dividenden',sg(c.div,eur),'up'):''}${r('Haltedauer',c.days[0]===c.days[1]?tage(c.days[0]):`${nf(c.days[0])} bis ${tage(c.days[1])}`)}${r('Kaufpreis dieser Stücke',eur(c.cap))}${r('Verkaufskurs pro Stück',nf(sum/q,2,4)+'\u00a0€')}${r('Benchmark im selben Zeitraum',eur(c.bm))}${edge}${h-q>1e-9?r('Danach noch offen',nf(h-q,0,6)+' Stück'):''}</div>${c.n>1?`<p class="mute small" style="margin:10px 4px 0">Verteilt auf ${c.n} Käufe, die ältesten zuerst.</p>`:''}${o.length===1?`<button type="button" class="btn" data-real="${esc(o[0].id)}">Als echten Verkauf eintragen</button>`:''}`;
+  X.innerHTML=`<span class="det ${cls(c.gain)}">${sg(c.gain,eur0)}</span><p class="mute">${c.gain<0?'Verlust':'Gewinn'}${off?' nach '+off:''}, wenn du heute verkaufst</p><p style="margin:10px 0 16px;font-size:17px">${verdict(c)}</p>${c.days[1]<30?`<p class="note">Nur ${tage(c.days[1])} gehalten. Auf ein Jahr hochgerechnet wirkt das Ergebnis extremer, als es ist.</p>`:''}
+  <div class="rows">${r('Kursgewinn vor Abzügen',sg(c.price,eur),cls(c.price))}${fee?r('Ordergebühren',eur(-fee)):''}${tTax?r(`Kapitalertragsteuer, ${nf(rate,0,3)}\u00a0%`,eur(-c.due)):''}${c.div?r('Dividenden bisher',sg(c.div,eur),'up'):''}${r('Bleibt dir',sg(c.gain,eur),cls(c.gain))}</div>
+  <div class="rows" style="margin-top:10px">${r('Rendite pro Jahr',pct(c.pa),cls(c.pa))}${r('Traderendite',sg(c.r,pct),cls(c.r))}${r('Kommt auf dem Konto an',eur(c.net))}${r('Haltedauer',c.days[0]===c.days[1]?tage(c.days[0]):`${nf(c.days[0])} bis ${tage(c.days[1])}`)}${r('Kaufpreis dieser Stücke',eur(c.cap))}${r('Verkaufskurs pro Stück',nf(sum/q,2,4)+'\u00a0€')}${r(`Benchmark im selben Zeitraum${tTax&&c.bm>0?', nach Steuer':''}`,eur(c.bm))}${edge}${h-q>1e-9?r('Danach noch offen',nf(h-q,0,6)+' Stück'):''}</div>${c.n>1?`<p class="mute small" style="margin:10px 4px 0">Verteilt auf ${c.n} Käufe, die ältesten zuerst.</p>`:''}${o.length===1?`<button type="button" class="btn" data-real="${esc(o[0].id)}" data-net="${inp(Math.max(0,c.net))}">Als echten Verkauf eintragen</button>`:''}`;
 }
 function readDiv(){
   const x=anchor(sheet.id);if(!x||x.pid&&!x.old)bad('','Dieser Eintrag wurde inzwischen gelöscht');
@@ -827,7 +843,7 @@ function imp(v){
   <form id="if" novalidate><label class="f"><span>Tabelle</span><textarea id="fT" style="min-height:130px"></textarea></label><label class="f"><span>oder CSV-Datei</span><input id="fFile" type="file" accept=".csv,.txt,text/csv"></label><div id="pv"></div>${END}<button class="btn p" id="ib" style="margin-top:0" disabled>Übernehmen</button></form>`);
   fill(v);preview();
 }
-function fill(v){if(v)for(const k in v){const e=document.getElementById(k);if(e&&e.type!=='file')e.value=v[k]}}
+function fill(v){if(v)for(const k in v){const e=document.getElementById(k);if(e?.type==='checkbox')e.checked=v[k];else if(e&&e.type!=='file')e.value=v[k]}}
 const matchInfo=m=>`${m.newer.length?`<p>Auf den neueren Stand gebracht: ${esc(m.newer.join(', '))}</p>`:''}${m.upd.length>m.newer.length?`<p>${m.upd.length-m.newer.length===1?'1 offener Trade wird':m.upd.length-m.newer.length+' offene Trades werden'} als verkauft ergänzt: ${esc(m.upd.slice(m.newer.length).map(t=>t.name).join(', '))}</p>`:''}${m.dup?`<p class="mute">${m.dup===1?'1 ist schon vorhanden und wird':m.dup+' sind schon vorhanden und werden'} übersprungen.</p>`:''}${m.conf.length?`<p class="dn">In der App mit anderen Verkaufsdaten vorhanden, bleibt unverändert: ${esc(m.conf.join(', '))}</p>`:''}`;
 function preview(){
   const s=$('#fT').value;pend={};$('#pv').innerHTML='';$('#ib').disabled=true;$('#ib').textContent='Übernehmen';if(!s.trim())return;
@@ -902,7 +918,7 @@ document.addEventListener('click',async e=>{
   else if(d.dv)div(d.dv);
   else if(d.note)note(d.note);
   else if(d.trial)trial(d.trial);
-  else if(d.real)sell(d.real,{fQ:val('fQ'),fST:val('fST')});
+  else if(d.real)sell(d.real,{fQ:val('fQ'),fST:d.net});
   else if(d.mon){mSel=+d.mon;b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#monT').textContent=monText(mData.find(x=>x.m===mSel))}
   else if(d.ddel){
     const l=delDiv(trades,d.ddel),old=trades.filter(t=>l.some(x=>x.id===t.id)),f=sheet.from;b.disabled=true;
@@ -928,6 +944,10 @@ document.addEventListener('click',async e=>{
 document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('#list').innerHTML=list()}});
 document.addEventListener('change',e=>{if(e.target.id==='sort'){sort=e.target.value;$('#list').innerHTML=list()}});
 document.addEventListener('submit',async e=>{
+  if(e.target.id==='txF'){
+    e.preventDefault();const i=$('#taxRate'),n=num(i.value);if(n==null||n<0||n>=100){$('#txE').textContent='Bitte einen Steuersatz in Prozent eintragen, zum Beispiel 26,375';return}
+    try{await putSet({taxRate:n});i.defaultValue=i.value;document.activeElement?.blur();render();toast(demo?'Gilt nur für das Beispiel':'Steuersatz gespeichert')}catch(x){fail()}return;
+  }
   if(e.target.id!=='bmF')return;e.preventDefault();
   const r=num($('#bmRate').value);if(r==null||r<=-100||r>1000){$('#bmE').textContent='Bitte einen Zins in Prozent eintragen, zum Beispiel 3,2';return}
   try{for(const i of['bmName','bmRate']){const e=document.getElementById(i);e.defaultValue=e.value}
